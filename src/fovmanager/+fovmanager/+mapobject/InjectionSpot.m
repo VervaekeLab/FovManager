@@ -266,70 +266,16 @@ end
 methods (Static)
 
     function virusNames = retrieveVirusNames()
-
-        % Get list of viruses from the current google doc virus list
-        docid = fovmanager.mapobject.InjectionSpot.virusGDocId;
-        result = fovmanager.utility.atlas.GetGoogleSpreadsheet(docid); %% <-- FileExchange
-
-        % Replace empty cells with empty string
-        for i = 1:numel(result)
-            if isempty(result{i})
-                result{i} = '';
-            end
-        end
-
-        % Assume structure of document does not change too much, and find
-        % column and first row element of the virus names.
-        [firstRow, col] = find(strcmp(result, 'Virus'));
-        virusNames = result(firstRow+1:end, col);
-        isEmptyCell = cellfun(@(c) isempty(c), virusNames);
-        virusNames(isEmptyCell)=[];
-        virusNames = unique(virusNames);
+        virusNames = cell(0, 1);
     end
 
     function answers = requestVirusInfo()
-        % What a big mess for so little ......
-
-        try
-            virusNames = fovmanager.mapobject.InjectionSpot.retrieveVirusNames();
-        catch
-            virusNames = '';
-        end
-        [figH, EditHandle] = fovmanager.widget.inputdlg2({'Enter Number of Injections', ...
+        prompts = {'Enter Number of Injections', ...
             'Enter Name of Virus', ...
             'Enter Volume (nL, can change later)', ...
             'Enter Depth (um, optional)', ...
-            'Spread (radius in um, optional)'});
-
-        if ~isempty(virusNames)
-            % Replace 2nd editHandle with searchAutocomplete...
-            set(EditHandle(2), 'Units', 'normalized')
-            pos = EditHandle(2).Position;
-
-            autoWidget = fovmanager.widget.searchAutoCompleteInputDlg(figH, virusNames, 'Position', pos, 'TextPrompt', 'Search For Virus');
-        end
-
-        uiwait(figH)
-
-        % Check handle validity again since we may be out of uiwait because the
-        % figure was deleted.
-        if ishghandle(figH)
-          answers={};
-          if strcmp(get(figH,'UserData'),'OK'),
-              NumQuest = 5;
-            answers=cell(NumQuest,1);
-            for lp=1:NumQuest,
-              answers(lp)=get(EditHandle(lp),{'String'});
-            end
-            if ~isempty(virusNames)
-                answers{2} = autoWidget.getAnswer;
-            end
-          end
-          delete(figH);
-        else
-          answers={};
-        end
-        drawnow; % Update the view to remove the closed figure (g1031998)
+            'Spread (radius in um, optional)'};
+        answers = inputdlg(prompts, "Add Injection Spots", 1, {"", "", "", "", ""});
     end
 end
 end

@@ -159,26 +159,21 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
                 imOrig = imresize(imOrig, newSize);
             end
 
-            % Open image in imviewer
-            hImviewer = imviewer(imOrig);
-            hImviewer.ImageDragAndDropEnabled = false;
+            hFigure = figure( ...
+                'Name', 'Mark Window Position on Brain Surface Image', ...
+                'NumberTitle', 'off', ...
+                'MenuBar', 'none', ...
+                'ToolBar', 'none');
+            hAxes = axes(hFigure);
+            image(hAxes, imOrig)
+            axis(hAxes, 'image')
+            axis(hAxes, 'off')
 
-            % Get figure handle and set figure title
-            hFigure = hImviewer.Figure;
-            hFigure.Name = 'Mark Window Position on Brain Surface Image';
-
-            % Get window coordinates in the image from user
-            coords = obj.interactiveWindowPlacement(hImviewer);
-            if isempty(coords); return; end
-
-            % Rotate image if it was rotated while fitting the window.
-            theta = hImviewer.imTheta;
-            if theta ~= 0
-                imOrig = imrotate(imOrig, theta, 'bicubic', 'crop');
+            % Get window coordinates in the image from the user.
+            coords = obj.interactiveWindowPlacement(hAxes, imSize(1:2));
+            if isgraphics(hFigure)
+                delete(hFigure)
             end
-
-            % Quit imviewer. Not needed anymore
-            hImviewer.quitImviewer; clear hImviewer
 
             if isempty(coords); return; end
 
@@ -315,69 +310,49 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             end
         end
 
-        function coords = interactiveWindowPlacement(obj, hImviewer)
+        function coords = interactiveWindowPlacement(obj, hAxes, imageSize)
         %interactiveWindowPlacement UI to indicate window position in image.
 
             coords = [];
-
-            axH = hImviewer.Axes;
-            xLim = axH.XLim;
-            yLim = axH.YLim;
-            xRange = uim.utility.range(xLim); yRange = uim.utility.range(yLim);
-            imSize = [yRange, xRange];
+            hFigure = ancestor(hAxes, 'figure');
+            imSize = imageSize;
 
             % Set coordinates for roi initialization
             switch obj.shape
                 case 'Round 2.5mm'
-                    imroiFun = @imellipse;
-                    posArg = [50, 50, min(imSize)-[100, 100]];
+                    hImroi = drawcircle(hAxes, ...
+                        'Center', fliplr(imSize) / 2, ...
+                        'Radius', min(imSize) * 0.45);
 
                 case {'Trapezoidal 3x5mm', 'Custom Trapezoid'}
-
-                    imroiFun = @impoly;
                     windowCoords =  [-1.5, -2.5, 2.5, 1.5; ...
                                      -2.5, 2.5, 2.5, -2.5];
                     windowCoords = windowCoords ./ 5 .* min(imSize)*0.9;
                     windowCoords = windowCoords + fliplr(imSize/2)';
 
-                    posArg = windowCoords';
+                    hImroi = drawpolygon(hAxes, 'Position', windowCoords');
             end
 
-            % Create the imroi object
-            hImroi = imroiFun(axH, posArg);
-
-            % Make sure the selection constrained inside the image
-            constrainInImageFcn = makeConstrainToRectFcn(func2str(imroiFun), [1,imSize(2)], [1, imSize(1)]);
-
-            if contains(obj.shape, 'Round')
-                % Make sure selection is circular
-                setFixedAspectRatioMode(hImroi, true)
-                hImroi.setPositionConstraintFcn(constrainInImageFcn);
-
-            elseif contains(obj.shape, 'Trapezoidal 3x5mm')
-                fcn = @(pos) obj.trapezoidalConstraintFcn(pos, hImroi, [3,5,5], imSize);
-                hImroi.setPositionConstraintFcn(fcn)
-
-            elseif contains(obj.shape, 'Custom')
-                hImroi.setPositionConstraintFcn(constrainInImageFcn);
-            end
-
-            % Todo: add message saying press enter to finish..
-            % imviewer.
-            msg = 'Indicate window position. Press help button for how to rotate image. Press enter to finish';
-            hImviewer.displayMessage(msg, [], 4)
+            title(hAxes, "Drag the outline. Press Enter to accept or Escape to cancel.")
 
             % Wait for user
-            hFigure = hImviewer.Figure;
             hFigure.UserData.lastKey = '';
+            previousKeyPressFcn = hFigure.WindowKeyPressFcn;
+            hFigure.WindowKeyPressFcn = @fovmanager.mapobject.CranialWindow.onPlacementKeyPress;
+            cleanupObj = onCleanup(@() restoreKeyPressFcn(hFigure, previousKeyPressFcn));
 
             while true
                 uiwait(hFigure) % Will resume on keypress
 
-                if ~ishghandle(hFigure)
+                if ~isgraphics(hFigure) || ~isvalid(hImroi)
                     break
                 elseif strcmp(hFigure.UserData.lastKey, 'return')
-                    coords = round(hImroi.getPosition);
+                    if isa(hImroi, 'images.roi.Circle')
+                        coords = round([hImroi.Center - hImroi.Radius, ...
+                            2 * hImroi.Radius, 2 * hImroi.Radius]);
+                    else
+                        coords = round(hImroi.Position);
+                    end
                     break
                 elseif strcmp(hFigure.UserData.lastKey, 'escape')
                     coords = [];
@@ -386,8 +361,9 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             end
 
             % Retrieve coordinates
-%             coords = round(hImroi.getPosition);
-            delete(hImroi);
+            if isvalid(hImroi)
+                delete(hImroi)
+            end
         end
 
         function constrainedPos = trapezoidalConstraintFcn(~, newPos, hTrapezoid, siz, imSize)
@@ -851,6 +827,11 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
     methods (Static)
 
+        function onPlacementKeyPress(hFigure, event)
+            hFigure.UserData.lastKey = event.Key;
+            uiresume(hFigure)
+        end
+
         function windowShape = requestShape()
 
             windowShape = '';
@@ -866,5 +847,11 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
             windowShape = availableWindows{selectionInd};
         end
+    end
+end
+
+function restoreKeyPressFcn(hFigure, keyPressFcn)
+    if isgraphics(hFigure)
+        hFigure.WindowKeyPressFcn = keyPressFcn;
     end
 end
