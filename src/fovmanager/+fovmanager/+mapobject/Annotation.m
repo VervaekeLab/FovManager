@@ -121,7 +121,7 @@ classdef Annotation < fovmanager.mapobject.BaseObject
 
             obj.radius = [1, 1/imageAr] .* obj.radius;
             [xCoords, yCoords] = obj.getBoundaryCoords('resetEdge', true);
-            newPos = [min(xCoords), min(yCoords), nansen.util.range(xCoords), nansen.util.range(yCoords)];
+            newPos = [min(xCoords), min(yCoords), uim.utility.range(xCoords), uim.utility.range(yCoords)];
             obj.resize(newPos);
             obj.updateImage();
         end
@@ -134,7 +134,7 @@ classdef Annotation < fovmanager.mapobject.BaseObject
             [xCoords, yCoords] = obj.getBoundaryCoords();
 
             % Radius is in micrometer, so multiply with 1000
-            obj.radius = [nansen.util.range(xCoords)/2, nansen.util.range(yCoords)/2] * 1000;
+            obj.radius = [uim.utility.range(xCoords)/2, uim.utility.range(yCoords)/2] * 1000;
         end
 
         function togglePersistentState(obj, src, ~)
@@ -161,7 +161,7 @@ classdef Annotation < fovmanager.mapobject.BaseObject
             % Should implement something more general across all objects...
 
             opt = struct('resetEdge', false);
-            opt = utility.parsenvpairs(opt, [], varargin);
+            opt = uim.utility.parseNameValue(opt, varargin{:});
 
             if opt.resetEdge
                 obj.edge = [];
@@ -170,7 +170,7 @@ classdef Annotation < fovmanager.mapobject.BaseObject
             if isempty(obj.edge)
                 radiusMapCoords = obj.radius / 1000;
             else
-                radiusMapCoords = nansen.util.range(obj.edge) / 2;
+                radiusMapCoords = uim.utility.range(obj.edge) / 2;
             end
 
             switch obj.shape

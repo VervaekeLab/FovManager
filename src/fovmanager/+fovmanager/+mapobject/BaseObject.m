@@ -72,7 +72,7 @@ classdef (Abstract) BaseObject < handle
 
             switch keyword
                 case {'class', ''}
-                    displayName = utility.string.varname2label(class(obj));
+                    displayName = fovmanager.utility.varname2label(class(obj));
                     displayName = strrep(displayName, 'fovmanager.mapobject.', '');
             end
         end
@@ -82,8 +82,8 @@ classdef (Abstract) BaseObject < handle
         end
 
         function pos = getInfoPosition(obj)
-            rad = nansen.util.range(obj.edge) / 2;
-            yRange = nansen.util.range(obj.guiHandle.Parent.Parent.YLim);
+            rad = uim.utility.range(obj.edge) / 2;
+            yRange = uim.utility.range(obj.guiHandle.Parent.Parent.YLim);
             pos(1) = obj.center(1);
             pos(2) = obj.center(2) + rad(2) + 0.07*yRange;
         end
@@ -94,7 +94,7 @@ classdef (Abstract) BaseObject < handle
         %getNonTransientProperties Get properties that are not transient
 
             propList = properties(obj);
-            tranientProperties = utility.class.findproperties(obj, 'Transient');
+            tranientProperties = uim.utility.findProperties(obj, 'Transient');
             propList = setdiff(propList, tranientProperties);
         end
 
@@ -246,9 +246,9 @@ classdef (Abstract) BaseObject < handle
             infoText = obj.getInfoText();
             if ~isempty(infoText)
                 hTxt.String = infoText;
-                radius = nansen.util.range(obj.edge) / 2;
+                radius = uim.utility.range(obj.edge) / 2;
                 hAx = ancestor(obj.guiHandle, 'Axes');
-                yRange = nansen.util.range(hAx.YLim);
+                yRange = uim.utility.range(hAx.YLim);
                 hTxt.Position(2) = obj.center(2) + radius(2) + 0.07*yRange;
                 hTxt.Visible = 'on';
             end
@@ -438,7 +438,7 @@ classdef (Abstract) BaseObject < handle
 
             if obj.orientation.theta ~= 0
 
-                xExtent = nansen.util.range(xCoords); yExtent = nansen.util.range(yCoords);
+                xExtent = uim.utility.range(xCoords); yExtent = uim.utility.range(yCoords);
 
                 % Make sure image is same aspect ratio as edge coords
                 % before rotating it... Otherwise it does not work to set
@@ -538,7 +538,7 @@ classdef (Abstract) BaseObject < handle
         end
 
         function plotInfo(obj)
-            rad = nansen.util.range(obj.edge) / 2;
+            rad = uim.utility.range(obj.edge) / 2;
 
             hTxt = text(obj.guiHandle, obj.center(1), obj.center(2)+rad(2)+0.1, '');
 

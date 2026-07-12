@@ -19,7 +19,7 @@ function fovLocs = assignFovLocation(fovArray, varargin)
     persistent S
 
     opt = struct('mergeRegions', true);
-    opt = utility.parsenvpairs(opt, [], varargin);
+    opt = uim.utility.parseNameValue(opt, varargin{:});
 
     % Load file with region index map
     if isempty(S)

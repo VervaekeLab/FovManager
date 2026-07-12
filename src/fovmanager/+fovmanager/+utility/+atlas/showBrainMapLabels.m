@@ -22,8 +22,8 @@ yLimOrig = getappdata(hAxes, 'YLimOrig');
 xMin = xLimOrig(1);
 yMin = yLimOrig(1);
 
-xRange = nansen.util.range( xLimOrig );
-yRange = nansen.util.range( yLimOrig );
+xRange = uim.utility.range( xLimOrig );
+yRange = uim.utility.range( yLimOrig );
 
 m = 100; % Magnification?
 regionAreaMax = 40675;

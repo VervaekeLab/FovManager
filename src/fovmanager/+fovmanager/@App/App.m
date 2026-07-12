@@ -1,4 +1,4 @@
-classdef App < handle & applify.mixin.UserSettings
+classdef App < handle
 
     properties (Constant, Hidden = true)
         DEFAULT_SETTINGS = fovmanager.App.getDefaultSettings()
@@ -25,6 +25,8 @@ classdef App < handle & applify.mixin.UserSettings
     end
 
     properties (Access = private)
+
+        settings struct = fovmanager.App.getDefaultSettings()
 
         initialized = false
         isSaved = true
@@ -75,9 +77,8 @@ classdef App < handle & applify.mixin.UserSettings
 %                 clear obj; return
 %             end
 
-            if ~ispref('fovmanager') % 1st time initialization only
-                obj.setDefaultPreferences()
-            end
+            obj.setDefaultPreferences()
+            obj.loadSettings()
 
             if nargin < 1 || mode == 1
                 obj.initializeGui()
@@ -106,9 +107,6 @@ classdef App < handle & applify.mixin.UserSettings
             obj.setAppearance()
 
             obj.hFigure.Visible = 'on';
-
-            % load settings
-            obj.loadSettings();
 
             obj.initialized = true;
             obj.isSaved = true;
@@ -165,7 +163,7 @@ classdef App < handle & applify.mixin.UserSettings
                         for i = 1:numel(obj.fovDatabase)
                             hIm = findobj(obj.fovDatabase(i).Windows.guiHandle, 'Tag', 'Brain Surface Image');
                             for j = 1:numel(hIm)
-                                hIm.CData = stack.makeuint8(repmat(mean(hIm.CData, 3), 1,1,3));
+                                hIm.CData = repmat(mean(hIm.CData, 3), 1, 1, 3);
                             end
                         end
                     end
@@ -269,10 +267,76 @@ classdef App < handle & applify.mixin.UserSettings
         function setDefaultPreferences(obj)
         %setDefaultPreferences Set default preferences on first time startup
 
-            % Todo: Add more defaults...
-            setpref('fovmanager', 'figureLocation', [200, 100])
-            setpref('fovmanager', 'appearance', 'light')
-            setpref('fovmanager', 'recentFiles', repmat({''}, 9,1))
+            defaults = struct( ...
+                'figureLocation', [200, 100], ...
+                'appearance', 'light', ...
+                'recentFiles', {repmat({''}, 9, 1)});
+            defaultNames = fieldnames(defaults);
+
+            for i = 1:numel(defaultNames)
+                name = defaultNames{i};
+                if ~ispref('fovmanager', name)
+                    setpref('fovmanager', name, defaults.(name))
+                end
+            end
+
+            if ~ispref('fovmanager', 'settings')
+                setpref('fovmanager', 'settings', fovmanager.App.getDefaultSettings())
+            end
+        end
+
+        function loadSettings(obj)
+            defaults = fovmanager.App.getDefaultSettings();
+            savedSettings = getpref('fovmanager', 'settings');
+            settingNames = fieldnames(defaults);
+
+            for i = 1:numel(settingNames)
+                name = settingNames{i};
+                if isfield(savedSettings, name)
+                    defaults.(name) = savedSettings.(name);
+                end
+            end
+
+            obj.settings = defaults;
+        end
+
+        function saveSettings(obj)
+            setpref('fovmanager', 'settings', obj.settings)
+        end
+
+        function editSettings(obj)
+            prompts = [ ...
+                "Show grayscale images (0 or 1)"
+                "Show injections (0 or 1)"
+                "Label hemisphere (left or right)"
+                "Ask before delete (0 or 1)"
+            ];
+            defaultAnswers = { ...
+                num2str(obj.settings.showGrayscaleImages)
+                num2str(obj.settings.showInjections)
+                obj.settings.hemisphereToLabel
+                num2str(obj.settings.askBeforeDelete)
+            };
+            answers = inputdlg(prompts, "FovManager Settings", 1, defaultAnswers);
+
+            if isempty(answers)
+                return
+            end
+
+            previousSettings = obj.settings;
+            obj.settings.showGrayscaleImages = logical(str2double(answers{1}));
+            obj.settings.showInjections = logical(str2double(answers{2}));
+            obj.settings.hemisphereToLabel = validatestring(answers{3}, {"left", "right"});
+            obj.settings.askBeforeDelete = logical(str2double(answers{4}));
+            obj.saveSettings()
+
+            settingNames = fieldnames(obj.settings);
+            for i = 1:numel(settingNames)
+                name = settingNames{i};
+                if ~isequal(previousSettings.(name), obj.settings.(name))
+                    obj.onSettingsChanged(name, obj.settings.(name))
+                end
+            end
         end
 
 % % % %  Methods for setting up the gui
@@ -586,18 +650,18 @@ classdef App < handle & applify.mixin.UserSettings
                 'Spacing', 8);
 
             hToolbar.addSeparator()
-            hToolbar.addButton('Icon', obj.ICONS.zoomIn, 'Type', 'togglebutton', 'Tag', 'zoomIn', 'Tooltip', 'Zoom In (q)', 'Style', uim.style.buttonDarkMode)%, 'CornerRadius', 0, 'Style', uim.style.buttonLightMode')
-            hToolbar.addButton('Icon', obj.ICONS.zoomOut, 'Type', 'togglebutton', 'Tag', 'zoomOut', 'Tooltip', 'Zoom Out (w)', 'Style', uim.style.buttonDarkMode)%, 'Style', uim.style.buttonLightMode2)
+            hToolbar.addButton('Icon', obj.ICONS.zoomIn, 'Mode', 'togglebutton', 'Tag', 'zoomIn', 'Tooltip', 'Zoom In (q)', 'Style', uim.style.buttonDarkMode)%, 'CornerRadius', 0, 'Style', uim.style.buttonLightMode')
+            hToolbar.addButton('Icon', obj.ICONS.zoomOut, 'Mode', 'togglebutton', 'Tag', 'zoomOut', 'Tooltip', 'Zoom Out (w)', 'Style', uim.style.buttonDarkMode)%, 'Style', uim.style.buttonLightMode2)
             %hToolbar.addButton('Icon', obj.ICONS.resetZoom, 'Type', 'pushbutton', 'Tag', 'resetZoom', 'Tooltip', 'Reset Zoom', 'ButtonDownFcn', @obj.resetZoom)
-            hToolbar.addButton('Icon', obj.ICONS.hand4, 'Type', 'togglebutton', 'Tag', 'pan', 'Tooltip', 'Pan (y)')
-            hToolbar.addButton('Icon', obj.ICONS.cursor, 'Type', 'togglebutton', 'Tag', 'dataCursor', 'Tooltip', 'Info Cursor (x)')
+            hToolbar.addButton('Icon', obj.ICONS.hand4, 'Mode', 'togglebutton', 'Tag', 'pan', 'Tooltip', 'Pan (y)')
+            hToolbar.addButton('Icon', obj.ICONS.cursor, 'Mode', 'togglebutton', 'Tag', 'dataCursor', 'Tooltip', 'Info Cursor (x)')
 
             hToolbar.addSeparator()
-            hToolbar.addButton('Icon', obj.ICONS.grid, 'Type', 'togglebutton', 'Tag', 'grid', 'Tooltip', 'Show Grid', 'ButtonDownFcn', @obj.showGrid)
-            hToolbar.addButton('Icon', obj.ICONS.maximize, 'Type', 'pushbutton', 'Tag', 'maximize', 'Tooltip', 'Maximize Figure', 'ButtonDownFcn', @obj.toggleResize)
+            hToolbar.addButton('Icon', obj.ICONS.grid, 'Mode', 'togglebutton', 'Tag', 'grid', 'Tooltip', 'Show Grid', 'Callback', @obj.showGrid)
+            hToolbar.addButton('Icon', obj.ICONS.maximize, 'Mode', 'pushbutton', 'Tag', 'maximize', 'Tooltip', 'Maximize Figure', 'Callback', @obj.toggleResize)
             hToolbar.addSeparator()
-            hToolbar.addButton('Icon', obj.ICONS.preferences, 'Type', 'pushbutton', 'Tag', 'Settings', 'Tooltip', 'Preferences (cmd-p)', 'ButtonDownFcn', @(s, e) obj.editSettings)
-            hToolbar.addButton('Icon', obj.ICONS.question, 'Type', 'pushbutton', 'Tag', 'Help', 'Tooltip', 'Help (shift-h)', 'ButtonDownFcn', @(s, e) obj.showHelp)
+            hToolbar.addButton('Icon', obj.ICONS.preferences, 'Mode', 'pushbutton', 'Tag', 'Settings', 'Tooltip', 'Preferences (cmd-p)', 'Callback', @(~, ~) obj.editSettings)
+            hToolbar.addButton('Icon', obj.ICONS.question, 'Mode', 'pushbutton', 'Tag', 'Help', 'Tooltip', 'Help (shift-h)', 'Callback', @(~, ~) obj.showHelp)
 
             obj.Toolbar = hToolbar;
 
@@ -610,9 +674,10 @@ classdef App < handle & applify.mixin.UserSettings
             pointerModes = {'zoomIn', 'zoomOut', 'pan', 'dataCursor'};
 
             for i = 1:numel(pointerModes)
-                hBtn = hToolbar.getHandle(pointerModes{i});
-                hBtn.ButtonDownFcn = @(s,e,h,str) togglePointerMode(hPm, pointerModes{i});
-                hBtn.addToggleListener(hPm.pointers.(pointerModes{i}), 'ToggledPointerTool')
+                pointerMode = pointerModes{i};
+                hBtn = hToolbar.getHandle(pointerMode);
+                hBtn.Callback = @(~,~) togglePointerMode(hPm, pointerMode);
+                hBtn.addToggleListener(hPm.pointers.(pointerMode), 'ToggledPointerTool')
             end
 
 % %             % Add toolbar to the widget property.
@@ -653,17 +718,7 @@ classdef App < handle & applify.mixin.UserSettings
             obj.mouseDropdownMenu.Position(2) = obj.hFigure.Position(4) - ...
                 componentHeight - 3;
 
-            x = obj.mouseDropdownMenu.Position(1) + 15;
-            y = obj.mouseDropdownMenu.Position(2) - 15;
-            tooltipStr = 'Mouse Selection';
-
-            uicc = getappdata(obj.hFigure, 'UIComponentCanvas');
-            mouseEnterFcn = @(s,e,str,pos) uicc.showTooltip(tooltipStr, [x,y]);
-
-            jHandle = findjobj_fast(obj.mouseDropdownMenu);
-
-            set(jHandle, 'MouseEnteredCallback', mouseEnterFcn)
-            set(jHandle, 'MouseExitedCallback', @(s, e) uicc.hideTooltip)
+            obj.mouseDropdownMenu.TooltipString = 'Mouse Selection';
         end
 
         function createAxesContextMenu(obj)
@@ -2107,13 +2162,13 @@ classdef App < handle & applify.mixin.UserSettings
 
             % Create an imrect object
 % %             rcc = thisFov.edge;
-% %             fovPosition = [ min(rcc), nansen.util.range(rcc) ];
+% %             fovPosition = [ min(rcc), uim.utility.range(rcc) ];
 
             % Find coordinates from the plotted outline, since this can
             % vary from the actual coordinates. Why the fuck...
             h = findobj(thisFov.guiHandle, '-regexp', 'Tag', 'Outline');
             xCoords = h.XData; yCoords = h.YData;
-            objPosition = [min(xCoords), min(yCoords), nansen.util.range(xCoords), nansen.util.range(yCoords)];
+            objPosition = [min(xCoords), min(yCoords), uim.utility.range(xCoords), uim.utility.range(yCoords)];
 
             obj.resizeRectHandle = imrect(obj.hAxes, objPosition);
             obj.resizeRectHandle.addNewPositionCallback(@(pos) thisFov.resize(pos));
@@ -2147,20 +2202,20 @@ classdef App < handle & applify.mixin.UserSettings
                 yLim = obj.hAxes.YLim;
 
                 % Calculate aspect ratio of axes and object
-                arAxes = nansen.util.range(xLim) / nansen.util.range(yLim);
-                arObject = nansen.util.range(hTmp.XData) / nansen.util.range(hTmp.YData);
+                arAxes = uim.utility.range(xLim) / uim.utility.range(yLim);
+                arObject = uim.utility.range(hTmp.XData) / uim.utility.range(hTmp.YData);
 
                 % Get center of object
-                centerX = min(hTmp.XData) + nansen.util.range(hTmp.XData)/2;
-                centerY = min(hTmp.YData) + nansen.util.range(hTmp.YData)/2;
+                centerX = min(hTmp.XData) + uim.utility.range(hTmp.XData)/2;
+                centerY = min(hTmp.YData) + uim.utility.range(hTmp.YData)/2;
 
                 % Zoom Factor. @ 1, the object will occupy the whole zoomed
                 % in view. @ 2, the object will occupy the half of the
                 % zoomed in view.
                 zF = 1.1; zF = zF/2;
 
-                objectZoomXLim = centerX + [-zF, zF] .* nansen.util.range(hTmp.XData);
-                objectZoomYLim = centerY + [-zF, zF] .* nansen.util.range(hTmp.YData);
+                objectZoomXLim = centerX + [-zF, zF] .* uim.utility.range(hTmp.XData);
+                objectZoomYLim = centerY + [-zF, zF] .* uim.utility.range(hTmp.YData);
 
                 if objectZoomYLim(1) < -9 || objectZoomYLim(2) > 7
                     obj.resetZoom(); return
@@ -2185,7 +2240,7 @@ classdef App < handle & applify.mixin.UserSettings
                     else % zoom in
 
                         obj.hAxes.XLim = objectZoomXLim; % [min(hTmp.XData), max(hTmp.XData)].*1.5;
-                        newYrange = nansen.util.range(objectZoomXLim)./arAxes;
+                        newYrange = uim.utility.range(objectZoomXLim)./arAxes;
                         obj.hAxes.YLim = centerY + [-0.5, 0.5] .* newYrange;
                         %obj.hAxes.GridAlpha = 0;
                         obj.hAxes.Layer = 'top';
@@ -2202,7 +2257,7 @@ classdef App < handle & applify.mixin.UserSettings
                         end
                     else % zoom in
                         obj.hAxes.YLim = objectZoomYLim;
-                        newXrange = nansen.util.range(objectZoomYLim).*arAxes;
+                        newXrange = uim.utility.range(objectZoomYLim).*arAxes;
                         obj.hAxes.XLim = centerX + [-0.5, 0.5] .* newXrange;
                         %obj.hAxes.GridAlpha = 0;
                         obj.hAxes.Layer = 'top';
@@ -2536,15 +2591,18 @@ classdef App < handle & applify.mixin.UserSettings
         end
 
         function S = getSettings()
+            S = fovmanager.App.getDefaultSettings();
 
-            path = mfilename('fullpath');
-            settingsPath = strcat(path, '_settings.mat');
+            if ispref('fovmanager', 'settings')
+                savedSettings = getpref('fovmanager', 'settings');
+                settingNames = fieldnames(S);
 
-            if isfile(settingsPath) % Load settings from file
-                S = load(settingsPath, 'settings');
-                S = S.settings;
-            else
-                S = struct.empty;
+                for i = 1:numel(settingNames)
+                    name = settingNames{i};
+                    if isfield(savedSettings, name)
+                        S.(name) = savedSettings.(name);
+                    end
+                end
             end
         end
 
@@ -2583,14 +2641,13 @@ classdef App < handle & applify.mixin.UserSettings
         end
 
         function setDefaultDatabase(pathStr)
+            arguments
+                pathStr (1,1) string
+            end
 
-            path = mfilename('fullpath');
-            settingsPath = strcat(path, '_settings.mat');
-
-            S = load(settingsPath, 'settings');
-            S.settings.defaultFilePath = pathStr;
-
-            save(settingsPath, '-struct', 'S')
+            settings = fovmanager.App.getSettings();
+            settings.defaultFilePath = pathStr;
+            setpref('fovmanager', 'settings', settings)
         end
 
         % % % Methods to get things out of the default database
@@ -2711,8 +2768,8 @@ classdef App < handle & applify.mixin.UserSettings
             ax = findobj(tmpFig, 'type', 'Axes');
             xMin = ax.XLim(1);
             yMin = ax.YLim(1);
-            xRange = nansen.util.range(ax.XLim);
-            yRange = nansen.util.range(ax.YLim);
+            xRange = uim.utility.range(ax.XLim);
+            yRange = uim.utility.range(ax.YLim);
             m = 100;
 
             for iSession = 1:numSessions
@@ -2768,7 +2825,7 @@ classdef App < handle & applify.mixin.UserSettings
         function thisWindow = getWindow(sessionID, varargin)
 
             param = struct('dbPath', 'default');
-            param = utility.parsenvpairs(param, [], varargin);
+            param = uim.utility.parseNameValue(param, varargin{:});
 
             if strcmp(param.dbPath, 'default')
                 fovDb = fovmanager.App.getDefaultDatabase;
@@ -2872,9 +2929,6 @@ classdef App < handle & applify.mixin.UserSettings
             helpfig.Position(4) = helpfig.Position(4) - (1-y)*helpfig.Position(4);
             helpfig.Visible = 'on';
 
-            % Close help window if it loses focus
-            jframe = getjframe(helpfig);
-            set(jframe, 'WindowDeactivatedCallback', @(s, e) delete(helpfig))
         end
 
         function openWiki()
@@ -2936,7 +2990,7 @@ classdef App < handle & applify.mixin.UserSettings
             end
 
             % Get parameters given as input
-            opt = utility.parsenvpairs(def, [], varargin);
+            opt = uim.utility.parseNameValue(def, varargin{:});
 
             ax.GridAlpha = 0.15;
             ax.Layer = 'top';
@@ -2965,7 +3019,7 @@ classdef App < handle & applify.mixin.UserSettings
         function hWin = plotWindow(ax, sessionID, varargin)
 
             def = struct('MakeMapOpaque', false, 'Opaqueness', 0, 'ShowImage', false);
-            opt = utility.parsenvpairs(def, [], varargin);
+            opt = uim.utility.parseNameValue(def, varargin{:});
 
             % Plot window
             thisWindow = fovmanager.App.getWindow(sessionID);
@@ -2990,7 +3044,7 @@ classdef App < handle & applify.mixin.UserSettings
         function h = plotFov(ax, sessionID, varargin)
 
             def = struct('FovShape', 'square');
-            opt = utility.parsenvpairs(def, [], varargin);
+            opt = uim.utility.parseNameValue(def, varargin{:});
 
             % Plot window
             if isa(sessionID, 'char')
@@ -3011,7 +3065,7 @@ classdef App < handle & applify.mixin.UserSettings
                 yCoords = thisFov.edge(:, 2);
 
                 if strcmp( opt.FovShape, 'circle' )
-                    rho = mean([nansen.util.range(xCoords), nansen.util.range(yCoords) ]) ./ 2;
+                    rho = mean([uim.utility.range(xCoords), uim.utility.range(yCoords) ]) ./ 2;
                     theta = deg2rad(1:360);
                     rho = ones(size(theta)) * rho;
                     [xCoords, yCoords] = pol2cart(theta, rho);
@@ -3032,8 +3086,8 @@ classdef App < handle & applify.mixin.UserSettings
             origXLim = ax.XLim;
             origYLim = ax.YLim;
 
-            ax.XLim = origXLim + nansen.util.range(origXLim) .* [-0.1, 0.1];
-            ax.YLim = origYLim + nansen.util.range(origYLim) .* [-0.1, 0.1];
+            ax.XLim = origXLim + uim.utility.range(origXLim) .* [-0.1, 0.1];
+            ax.YLim = origYLim + uim.utility.range(origYLim) .* [-0.1, 0.1];
 
             imageVertices = [ax.XLim([1,1,2,2]); ax.YLim([2,1,1,2])];
             imageVertices = imageVertices';
@@ -3056,8 +3110,8 @@ classdef App < handle & applify.mixin.UserSettings
             ax.XLim = origXLim;
             ax.YLim = origYLim;
 
-            ax.XLim = origXLim + nansen.util.range(origXLim) .* [-0.01, 0.01];
-            ax.YLim = origYLim + nansen.util.range(origYLim) .* [-0.01, 0.01];
+            ax.XLim = origXLim + uim.utility.range(origXLim) .* [-0.01, 0.01];
+            ax.YLim = origYLim + uim.utility.range(origYLim) .* [-0.01, 0.01];
         end
     end
 

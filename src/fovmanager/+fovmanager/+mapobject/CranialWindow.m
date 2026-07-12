@@ -74,7 +74,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         %   fov needs to be converted to struct as well.
 
             propList = properties(obj);
-            transientProperties = utility.class.findproperties(obj, 'Transient');
+            transientProperties = uim.utility.findProperties(obj, 'Transient');
             propList = setdiff(propList, transientProperties);
             propList = setdiff(propList, 'fovArray');
         end
@@ -111,7 +111,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
                 case 'image'
                     displayName = 'Brain Surface';
                 case 'class'
-                    displayName = utility.string.varname2label(class(obj));
+                    displayName = fovmanager.utility.varname2label(class(obj));
                     displayName = strrep(displayName, 'fovmanager.mapobject.', '');
                 otherwise
                     displayName = 'Window';
@@ -201,7 +201,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
                 case {'Trapezoidal 3x5mm'}
 
-                    rcc = [min(coords), nansen.util.range(coords)];
+                    rcc = [min(coords), uim.utility.range(coords)];
 
                     % Shift coordinates to upper right corner (1,1)
                     coords = coords - rcc(1:2) + [1,1];
@@ -218,7 +218,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
                 case 'Custom Trapezoid'
 
-                    rcc = [min(coords), nansen.util.range(coords)];
+                    rcc = [min(coords), uim.utility.range(coords)];
 
                     % Shift coordinates to upper right corner (1,1)
                     coords = coords - rcc(1:2) + [1,1];
@@ -323,7 +323,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             axH = hImviewer.Axes;
             xLim = axH.XLim;
             yLim = axH.YLim;
-            xRange = nansen.util.range(xLim); yRange = nansen.util.range(yLim);
+            xRange = uim.utility.range(xLim); yRange = uim.utility.range(yLim);
             imSize = [yRange, xRange];
 
             % Set coordinates for roi initialization
@@ -471,9 +471,9 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
                 innerBBox([2,3], 1) = innerBBox([1,4],1);
                 outerBBox([1,4], 1) = outerBBox([2,3],1);
 
-                origH = nansen.util.range(innerBBox(:,2));
-                origA = nansen.util.range(innerBBox(:,1));
-                origB = nansen.util.range(outerBBox(:,1));
+                origH = uim.utility.range(innerBBox(:,2));
+                origA = uim.utility.range(innerBBox(:,1));
+                origB = uim.utility.range(outerBBox(:,1));
 
                 % Find max allowed resize for each of the corners           % [minSize, maxSize]
                 if ci == 1
@@ -788,7 +788,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
             if obj.orientation.theta ~= 0
 
-                xExtent = nansen.util.range(xCoords); yExtent = nansen.util.range(yCoords);
+                xExtent = uim.utility.range(xCoords); yExtent = uim.utility.range(yCoords);
 
                 % Make sure image is same aspect ratio as edge coords
                 % before rotating it... Otherwise it does not work to set

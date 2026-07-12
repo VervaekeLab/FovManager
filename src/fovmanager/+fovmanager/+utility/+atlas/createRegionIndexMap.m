@@ -16,8 +16,8 @@ function createRegionIndexMap()
     % Get the map limits and range
     xMin = ax.XLim(1);
     yMin = ax.YLim(1);
-    xRange = nansen.util.range(ax.XLim);
-    yRange = nansen.util.range(ax.YLim);
+    xRange = uim.utility.range(ax.XLim);
+    yRange = uim.utility.range(ax.YLim);
 
     m = 100;    % magnification factor...
 

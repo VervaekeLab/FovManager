@@ -1,21 +1,24 @@
-function roiArray = getrois(sVar)
-    % Function that loads roi array from sData or sessionID
+function roiArray = getrois(source)
+%GETROIS Load ROI data from a configured data loader or MAT-file.
 
-    if strcmp(sVar, fovmanager.utility.strfindsid(sVar)) % sVar is a session Id
-
-        % Insert/replace code here:
-        try
-            roiArray = loaddata(sVar, 'roi_arr', []); % Eivind's example
-
-        % Try one more time....
-        catch
-            sData = fovmanager.fileio.getdata(sVar, 'roiArray');
-            roiArray = sData.roiArray;
-        end
-
-    elseif isa(sVar, 'char') && contains(sVar, '.mat') % sVar is a sdata path (hopefully)
-
-        S = load(sVar);
-        roiArray = S.sData.imdata.roiArray;
+    arguments
+        source (1,1) string
     end
+
+    if isfile(source)
+        loadedData = load(source);
+        if isfield(loadedData, "roiArray")
+            roiArray = loadedData.roiArray;
+        elseif isfield(loadedData, "sData") && isfield(loadedData.sData, "imdata") && ...
+                isfield(loadedData.sData.imdata, "roiArray")
+            roiArray = loadedData.sData.imdata.roiArray;
+        else
+            error("fovmanager:fileio:MissingRoiArray", ...
+                "The MAT-file does not contain roiArray data.")
+        end
+        return
+    end
+
+    data = fovmanager.fileio.getdata(source, "roiArray");
+    roiArray = data.roiArray;
 end
