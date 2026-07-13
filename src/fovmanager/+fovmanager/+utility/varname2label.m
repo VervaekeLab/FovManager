@@ -6,5 +6,5 @@ function label = varname2label(name)
     end
 
     parts = split(name, ".");
-    label = regexprep(parts(end), "(?<=[a-z])(?=[A-Z])", " ");
+    label = regexprep(parts(end), "([a-z])([A-Z])", "$1 $2");
 end
