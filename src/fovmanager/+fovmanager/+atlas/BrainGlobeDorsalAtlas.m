@@ -15,6 +15,7 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
         Regions        % Cortical area regions (struct array)
         AxisLimits     % [xMin xMax yMin yMax] in mm
         SourceInfo     % Provenance struct (bregma anchor, resolution, ...)
+        DepthData      % Struct with the annotation volume for depth lookup
     end
 
     methods
@@ -74,6 +75,60 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
                     obj.SourceInfo.resolutionMm, bregmaVoxel);
             end
         end
+
+        function tf = hasDepthVolume(obj)
+        %hasDepthVolume True if a 3D volume for depth lookup is available.
+            tf = isfile(obj.depthVolumePath());
+        end
+
+        function [structureName, structureId] = getRegionAtDepth(obj, point, depthMm)
+        %getRegionAtDepth Structure at a map point and imaging depth (2.5D).
+        %
+        %   Looks up the annotation volume at the given depth below the
+        %   cortical surface (depthMm >= 0, measured from the pial surface
+        %   downward). Returns the structure acronym and id, or "n/a"/0 when
+        %   outside the volume or brain.
+            arguments
+                obj
+                point (1,2) double
+                depthMm (1,1) double {mustBeNonnegative} = 0
+            end
+
+            D = obj.ensureDepthVolumeLoaded();
+            transform = fovmanager.atlas.AtlasCoordinateTransform( ...
+                D.resolutionMm, D.bregmaVoxel, VolumeShape = D.volumeShape);
+
+            voxel = transform.mapToVoxel([point(1), point(2), 0]);
+            ap = round(voxel(1));
+            ml = round(voxel(3));
+
+            [numDv, numMl, numAp] = size(D.annotationVolume);
+            structureName = "n/a";
+            structureId = 0;
+            if ap < 0 || ap >= numAp || ml < 0 || ml >= numMl
+                return
+            end
+
+            % Surface = most-dorsal non-zero (in-brain) voxel of this column.
+            column = squeeze(D.annotationVolume(:, ml + 1, ap + 1));
+            surfaceDv = find(column ~= 0, 1, "first") - 1;
+            if isempty(surfaceDv)
+                return
+            end
+
+            targetDv = surfaceDv + round(depthMm / D.resolutionMm);
+            if targetDv >= numDv
+                return
+            end
+
+            structureId = double(D.annotationVolume(targetDv + 1, ml + 1, ap + 1));
+            if structureId == 0
+                return
+            end
+            if isKey(D.id2acronym, structureId)
+                structureName = string(D.id2acronym(structureId));
+            end
+        end
     end
 
     methods (Access = private)
@@ -86,15 +141,37 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
                 obj.ResourceSubfolder, "dorsal_map_polyshapes.mat");
             if ~isfile(loadPath)
                 error("fovmanager:atlas:DorsalMapMissing", ...
-                    ["The dorsal map for '%s' has not been built. Run the " ...
-                     "matching fovmanager.utility.atlas build function to " ...
-                     "generate it."], obj.Name)
+                    "The dorsal map for '%s' has not been built. Run the " + ...
+                    "matching fovmanager.utility.atlas build function to " + ...
+                    "generate it.", obj.Name)
             end
 
             S = load(loadPath, "mapRegions", "axisLimits", "sourceInfo");
             obj.Regions = S.mapRegions;
             obj.AxisLimits = S.axisLimits;
             obj.SourceInfo = S.sourceInfo;
+        end
+
+        function path = depthVolumePath(obj)
+            path = fullfile(fovmanager.localpath("brain_atlas"), ...
+                obj.ResourceSubfolder, "depth_volume.mat");
+        end
+
+        function D = ensureDepthVolumeLoaded(obj)
+            if isempty(obj.DepthData)
+                loadPath = obj.depthVolumePath();
+                if ~isfile(loadPath)
+                    error("fovmanager:atlas:DepthVolumeMissing", ...
+                        "No depth volume for '%s'. Run the matching " + ...
+                        "fovmanager.utility.atlas build function to " + ...
+                        "generate it.", obj.Name)
+                end
+                D = load(loadPath);
+                D.id2acronym = containers.Map(num2cell(double(D.structureIds)), ...
+                    cellstr(D.structureAcronyms));
+                obj.DepthData = D;
+            end
+            D = obj.DepthData;
         end
     end
 end

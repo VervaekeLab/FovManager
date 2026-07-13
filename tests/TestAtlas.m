@@ -96,5 +96,27 @@ classdef TestAtlas < matlab.unittest.TestCase
             testCase.verifyEqual(index, 0);
             testCase.verifyEqual(outside, "n/a");
         end
+
+        function allenDepthLookupDescendsThroughCortex(testCase)
+            atlas = fovmanager.atlas.Atlas.fromName("allen");
+            testCase.verifyTrue(atlas.hasDepthVolume());
+
+            % Over VISp: the surface is layer 1, deeper is layer 4.
+            testCase.verifyEqual(atlas.getRegionAtDepth([2.5, -3.5], 0), "VISp1");
+            testCase.verifyEqual(atlas.getRegionAtDepth([2.5, -3.5], 0.5), "VISp4");
+
+            % A point outside the brain returns n/a.
+            [name, id] = atlas.getRegionAtDepth([100, 100], 0.5);
+            testCase.verifyEqual(name, "n/a");
+            testCase.verifyEqual(id, 0);
+        end
+
+        function atlasWithoutDepthVolumeReportsAndErrors(testCase)
+            atlas = fovmanager.atlas.Atlas.fromName("waxholm");
+
+            testCase.verifyFalse(atlas.hasDepthVolume());
+            testCase.verifyError(@() atlas.getRegionAtDepth([0, 0], 0), ...
+                "fovmanager:atlas:DepthVolumeMissing");
+        end
     end
 end

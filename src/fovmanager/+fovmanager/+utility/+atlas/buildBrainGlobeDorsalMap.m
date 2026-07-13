@@ -38,12 +38,8 @@ function buildBrainGlobeDorsalMap(options)
         options.CacheDir (1,1) string = fullfile(tempdir, "fovmanager_brainglobe")
     end
 
-    if ~isfolder(options.CacheDir)
-        mkdir(options.CacheDir)
-    end
-
-    atlasDir = downloadBrainGlobeAtlas(options.CacheDir, ...
-        options.BrainGlobeAtlas, options.Version);
+    atlasDir = fovmanager.utility.atlas.downloadBrainGlobeAtlas( ...
+        options.CacheDir, options.BrainGlobeAtlas, options.Version);
 
     meta = jsondecode(fileread(fullfile(atlasDir, "metadata.json")));
     if ~strcmpi(meta.orientation, "asr")
@@ -89,31 +85,6 @@ function buildBrainGlobeDorsalMap(options)
     save(savePath, "mapRegions", "mapBoundary", "axisLimits", "sourceInfo")
 
     fprintf("Wrote %s (%d regions).\n", savePath, numel(mapRegions));
-end
-
-function atlasDir = downloadBrainGlobeAtlas(cacheDir, atlasName, atlasVersion)
-%downloadBrainGlobeAtlas Fetch and extract a BrainGlobe atlas from GIN.
-
-    package = atlasName + "_v" + atlasVersion;
-    atlasDir = fullfile(cacheDir, package);
-    if isfolder(atlasDir) && isfile(fullfile(atlasDir, "annotation.tiff"))
-        return
-    end
-
-    tarPath = fullfile(cacheDir, package + ".tar.gz");
-    if ~isfile(tarPath)
-        url = "https://gin.g-node.org/BrainGlobe/atlases/raw/master/" + ...
-            package + ".tar.gz";
-        websave(tarPath, url, weboptions("Timeout", 600));
-    end
-
-    unzipped = gunzip(tarPath, cacheDir);
-    untar(unzipped{1}, cacheDir);
-
-    if ~isfile(fullfile(atlasDir, "annotation.tiff"))
-        error("fovmanager:atlas:AtlasExtractionFailed", ...
-            "Expected annotation.tiff in %s after extraction.", atlasDir)
-    end
 end
 
 function colorMap = readStructureColors(jsonPath)
