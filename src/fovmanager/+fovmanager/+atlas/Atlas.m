@@ -50,7 +50,7 @@ classdef Atlas < handle
     methods (Static)
         function names = available()
         %available Identifiers of the atlases that can be constructed.
-            names = ["paxinos", "allen"];
+            names = ["paxinos", "allen", "waxholm"];
         end
 
         function displayNames = availableDisplayNames()
@@ -73,6 +73,8 @@ classdef Atlas < handle
                     obj = fovmanager.atlas.PaxinosAtlas();
                 case "allen"
                     obj = fovmanager.atlas.AllenCcfAtlas();
+                case "waxholm"
+                    obj = fovmanager.atlas.WaxholmRatAtlas();
                 otherwise
                     error("fovmanager:atlas:UnknownAtlas", ...
                         "Unknown atlas '%s'. Available atlases: %s.", ...

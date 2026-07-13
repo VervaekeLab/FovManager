@@ -13,11 +13,14 @@ classdef TestAtlas < matlab.unittest.TestCase
         function fromNameReturnsRequestedAtlas(testCase)
             paxinos = fovmanager.atlas.Atlas.fromName("paxinos");
             allen = fovmanager.atlas.Atlas.fromName("allen");
+            waxholm = fovmanager.atlas.Atlas.fromName("waxholm");
 
             testCase.verifyClass(paxinos, "fovmanager.atlas.PaxinosAtlas");
             testCase.verifyClass(allen, "fovmanager.atlas.AllenCcfAtlas");
+            testCase.verifyClass(waxholm, "fovmanager.atlas.WaxholmRatAtlas");
             testCase.verifyEqual(paxinos.Name, "paxinos");
             testCase.verifyEqual(allen.Name, "allen");
+            testCase.verifyEqual(waxholm.Name, "waxholm");
         end
 
         function fromNameRejectsUnknownAtlas(testCase)
@@ -77,6 +80,17 @@ classdef TestAtlas < matlab.unittest.TestCase
 
             [~, visual] = atlas.getRegionAtPoint([2.5, -3.5]);
             testCase.verifyEqual(visual, "VISp");
+
+            [index, outside] = atlas.getRegionAtPoint([100, 100]);
+            testCase.verifyEqual(index, 0);
+            testCase.verifyEqual(outside, "n/a");
+        end
+
+        function waxholmRegionLookupMatchesKnownAreas(testCase)
+            atlas = fovmanager.atlas.Atlas.fromName("waxholm");
+
+            [~, motor] = atlas.getRegionAtPoint([1, 6]);
+            testCase.verifyEqual(motor, "M2");
 
             [index, outside] = atlas.getRegionAtPoint([100, 100]);
             testCase.verifyEqual(index, 0);
