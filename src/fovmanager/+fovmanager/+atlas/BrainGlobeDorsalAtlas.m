@@ -14,6 +14,7 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
     properties (Access = private)
         Regions        % Cortical area regions (struct array)
         AxisLimits     % [xMin xMax yMin yMax] in mm
+        SourceInfo     % Provenance struct (bregma anchor, resolution, ...)
     end
 
     methods
@@ -56,6 +57,23 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
                 end
             end
         end
+
+        function transform = getCoordinateTransform(obj)
+        %getCoordinateTransform Map-mm <-> CCF voxel transform for this atlas.
+            obj.ensureLoaded()
+
+            bregma = obj.SourceInfo.bregmaVoxel0Based;
+            bregmaVoxel = [bregma.AP, bregma.DV, bregma.ML];
+
+            if isfield(obj.SourceInfo, "volumeShape")
+                transform = fovmanager.atlas.AtlasCoordinateTransform( ...
+                    obj.SourceInfo.resolutionMm, bregmaVoxel, ...
+                    VolumeShape = obj.SourceInfo.volumeShape(:)');
+            else
+                transform = fovmanager.atlas.AtlasCoordinateTransform( ...
+                    obj.SourceInfo.resolutionMm, bregmaVoxel);
+            end
+        end
     end
 
     methods (Access = private)
@@ -73,9 +91,10 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
                      "generate it."], obj.Name)
             end
 
-            S = load(loadPath, "mapRegions", "axisLimits");
+            S = load(loadPath, "mapRegions", "axisLimits", "sourceInfo");
             obj.Regions = S.mapRegions;
             obj.AxisLimits = S.axisLimits;
+            obj.SourceInfo = S.sourceInfo;
         end
     end
 end
