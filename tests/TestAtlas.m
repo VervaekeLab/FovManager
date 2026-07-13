@@ -1,0 +1,86 @@
+classdef TestAtlas < matlab.unittest.TestCase
+%TestAtlas Verify the brain atlas abstraction and its implementations.
+
+    methods (TestClassSetup)
+        function addFovManagerSource(testCase)
+            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
+            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
+        end
+    end
+
+    methods (Test)
+        function fromNameReturnsRequestedAtlas(testCase)
+            paxinos = fovmanager.atlas.Atlas.fromName("paxinos");
+            allen = fovmanager.atlas.Atlas.fromName("allen");
+
+            testCase.verifyClass(paxinos, "fovmanager.atlas.PaxinosAtlas");
+            testCase.verifyClass(allen, "fovmanager.atlas.AllenCcfAtlas");
+            testCase.verifyEqual(paxinos.Name, "paxinos");
+            testCase.verifyEqual(allen.Name, "allen");
+        end
+
+        function fromNameRejectsUnknownAtlas(testCase)
+            testCase.verifyError(@() fovmanager.atlas.Atlas.fromName("nope"), ...
+                "fovmanager:atlas:UnknownAtlas");
+        end
+
+        function availableListsAreAligned(testCase)
+            names = fovmanager.atlas.Atlas.available();
+            displayNames = fovmanager.atlas.Atlas.availableDisplayNames();
+
+            testCase.verifySize(displayNames, size(names));
+            testCase.verifyTrue(all(strlength(displayNames) > 0));
+        end
+
+        function dorsalRegionsHaveExpectedFields(testCase)
+            for name = fovmanager.atlas.Atlas.available()
+                atlas = fovmanager.atlas.Atlas.fromName(name);
+                regions = atlas.getDorsalRegions();
+
+                testCase.verifyNotEmpty(regions, ...
+                    "Atlas '" + name + "' returned no regions.");
+                testCase.verifyTrue(all(isfield(regions, ...
+                    {'Shape', 'FaceColor', 'Tag'})), ...
+                    "Atlas '" + name + "' regions are missing fields.");
+                testCase.verifyClass(regions(1).Shape, "polyshape");
+            end
+        end
+
+        function axisLimitsAreValid(testCase)
+            for name = fovmanager.atlas.Atlas.available()
+                atlas = fovmanager.atlas.Atlas.fromName(name);
+                limits = atlas.getAxisLimits();
+
+                testCase.verifySize(limits, [1 4]);
+                testCase.verifyLessThan(limits(1), limits(2));  % xMin < xMax
+                testCase.verifyLessThan(limits(3), limits(4));  % yMin < yMax
+            end
+        end
+
+        function paxinosRegionLookupMatchesKnownAreas(testCase)
+            atlas = fovmanager.atlas.Atlas.fromName("paxinos");
+
+            [~, name] = atlas.getRegionAtPoint([2, 0]);
+            testCase.verifyEqual(name, "S1HL");
+
+            [index, outside] = atlas.getRegionAtPoint([100, 100]);
+            testCase.verifyEqual(index, 0);
+            testCase.verifyEqual(outside, "n/a");
+        end
+
+        function allenRegionLookupMatchesKnownAreas(testCase)
+            atlas = fovmanager.atlas.Atlas.fromName("allen");
+
+            [~, motor] = atlas.getRegionAtPoint([0.5, 1.5]);
+            testCase.verifyEqual(motor, "MOs");
+
+            [~, visual] = atlas.getRegionAtPoint([2.5, -3.5]);
+            testCase.verifyEqual(visual, "VISp");
+
+            [index, outside] = atlas.getRegionAtPoint([100, 100]);
+            testCase.verifyEqual(index, 0);
+            testCase.verifyEqual(outside, "n/a");
+        end
+    end
+end

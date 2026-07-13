@@ -17,6 +17,8 @@ classdef App < handle
         hFigure
         hAxes
 
+        Atlas       % fovmanager.atlas.Atlas providing the brain surface map
+
         fovDatabase = struct('MouseId', {}, 'HeadbarLabel', {}, ...
             'Windows', fovmanager.mapobject.CranialWindow.empty, ...
             'Injections', fovmanager.mapobject.InjectionSpot.empty)
@@ -48,6 +50,7 @@ classdef App < handle
         hAnnotationAxes
 
         hRegions
+        hMapBoundary
         hHighlightedRegion
 
         hInfoBox
@@ -71,7 +74,12 @@ classdef App < handle
 
     methods % Structors
 
-        function obj = App(mode)
+        function obj = App(mode, options)
+
+            arguments
+                mode (1,1) double {mustBeMember(mode, [1 2])} = 1
+                options.Atlas (1,1) string = ""
+            end
 
 %             if obj.isOpen()
 %                 clear obj; return
@@ -80,7 +88,15 @@ classdef App < handle
             obj.setDefaultPreferences()
             obj.loadSettings()
 
-            if nargin < 1 || mode == 1
+            % Resolve and remember the selected atlas.
+            atlasChoice = options.Atlas;
+            if atlasChoice == ""
+                atlasChoice = string(getpref('fovmanager', 'atlasChoice', 'paxinos'));
+            end
+            setpref('fovmanager', 'atlasChoice', char(atlasChoice))
+            obj.Atlas = fovmanager.atlas.Atlas.fromName(atlasChoice);
+
+            if mode == 1
                 obj.initializeGui()
                 obj.createAxesContextMenu()
 
@@ -256,12 +272,15 @@ classdef App < handle
             hDataCursor = obj.pointerManager.pointers.dataCursor;
             hDataCursor.cursorColor = S.AxesForegroundColor;
 
-            % Set color of map boundary (Region 31) % TODO: Should not be
-            % hardcoded...
-            hRegions = findobj(obj.hAxes, 'type', 'polygon');
-            hRegions = flipud(hRegions);
-            hRegions(31).FaceColor = S.AxesForegroundColor;
-            set(hRegions, 'FaceAlpha', S.MapAlpha)
+            % Set map region transparency and boundary color.
+            if ~isempty(obj.hRegions)
+                validRegions = obj.hRegions(isvalid(obj.hRegions));
+                set(validRegions, 'FaceAlpha', S.MapAlpha)
+            end
+            if ~isempty(obj.hMapBoundary) && all(isvalid(obj.hMapBoundary))
+                obj.hMapBoundary.FaceColor = S.AxesForegroundColor;
+                obj.hMapBoundary.FaceAlpha = S.MapAlpha;
+            end
         end
 
         function setDefaultPreferences(obj)
@@ -270,6 +289,7 @@ classdef App < handle
             defaults = struct( ...
                 'figureLocation', [200, 100], ...
                 'appearance', 'light', ...
+                'atlasChoice', 'paxinos', ...
                 'recentFiles', {repmat({''}, 9, 1)});
             defaultNames = fieldnames(defaults);
 
@@ -512,6 +532,17 @@ classdef App < handle
             mSubItem(5).Callback = @obj.showTransparencySlider;
             mSubItem(5).Accelerator = 't';
 
+            mItem(7) = uimenu(obj.hFigure, 'Text', 'Atlas');
+            atlasNames = fovmanager.atlas.Atlas.available();
+            atlasLabels = fovmanager.atlas.Atlas.availableDisplayNames();
+            for i = 1:numel(atlasNames)
+                atlasName = atlasNames(i);
+                hAtlasItem = uimenu(mItem(7), 'Text', char(atlasLabels(i)));
+                hAtlasItem.Tag = char("atlas:" + atlasName);
+                hAtlasItem.Checked = matlab.lang.OnOffSwitchState(atlasName == obj.Atlas.Name);
+                hAtlasItem.Callback = @(s, e) obj.switchAtlas(atlasName);
+            end
+
             mItem(4) = uimenu(obj.hFigure, 'Text', 'More');
             mSubItem(4) = uimenu(mItem(4), 'Text', 'Set Current Inventory as Default', 'Enable', 'off');
             %mSubItem(4).Callback = @(s,e,h)obj.setDefaultDatabase(obj);
@@ -558,18 +589,18 @@ classdef App < handle
 
             hold(obj.hAxes, 'on')
 
-            % Todo: set these dependent on which map is opened. Currently
-            % only paxinos..
-            xLim = [-6,6];
-            yLim = [-9,7];
+            % Axis frame is defined by the selected atlas.
+            limits = obj.Atlas.getAxisLimits();
+            xLim = limits(1:2);
+            yLim = limits(3:4);
 
             setappdata(obj.hAxes, 'XLimOrig', xLim)
             setappdata(obj.hAxes, 'YLimOrig', yLim)
 
             obj.hAxes(1).XLim = xLim;
             obj.hAxes(1).YLim = yLim;
-            obj.hAxes(1).XTick = xLim(1):xLim(2);
-            obj.hAxes(1).YTick = yLim(1):yLim(2);
+            obj.hAxes(1).XTick = ceil(xLim(1)):floor(xLim(2));
+            obj.hAxes(1).YTick = ceil(yLim(1)):floor(yLim(2));
             obj.hAxes(1).DataAspectRatio = [1 1 1];
             obj.hAxes(1).DataAspectRatioMode = 'manual';
 
@@ -590,9 +621,12 @@ classdef App < handle
 
             figurePosition = getpixelposition(obj.hFigure);
 
-            % Calculate axes size and set position.
+            % Calculate axes size and set position. Width follows the map
+            % aspect ratio (x range / y range) of the selected atlas.
+            limits = obj.Atlas.getAxisLimits();
+            mapAspectRatio = (limits(2) - limits(1)) / (limits(4) - limits(3));
             axesHeight = figurePosition(4) - sum(obj.figureMargins([2,4]));
-            axesWidth = axesHeight .* 12 / 16; % Todo: Replace with map AR
+            axesWidth = axesHeight .* mapAspectRatio;
             axesLocation = obj.figureMargins(1:2);
             obj.hAxes.Units = 'pixel';
             obj.hAxes.Position = [axesLocation, axesWidth, axesHeight];
@@ -603,25 +637,81 @@ classdef App < handle
         end
 
         function plotMap(obj)
-        %plotMap Plot map from region definitions saved in file
+        %plotMap Plot the dorsal surface map for the selected atlas
 
-            %rootDir = fileparts(mfilename('fullpath'));
-            %rootDir = utility.path.getAncestorDir(mfilename('fullpath'), 2);
-            rootDir = fovmanager.localpath('brain_atlas');
-
-            loadDir = fullfile(rootDir, 'paxinos');
-            loadPath = fullfile(loadDir, 'dorsal_map_polyshapes.mat');
-
-            S = load(loadPath, 'mapRegions');
-            mapRegions = S.mapRegions;
+            mapRegions = obj.Atlas.getDorsalRegions();
+            edgeColor = obj.Atlas.getRegionEdgeColor();
 
             hold(obj.hAxes, 'on')
 
             hRegions = plot(obj.hAxes, cat(1, mapRegions.Shape) );
             set(hRegions, 'PickableParts', 'none', 'HitTest', 'off' )
-            set(hRegions, 'FaceAlpha', 1, 'EdgeColor', 'none')
+            set(hRegions, 'FaceAlpha', 1, 'EdgeColor', edgeColor, 'LineWidth', 0.5)
             set(hRegions, {'FaceColor'}, {mapRegions.FaceColor}' )
             set(hRegions, {'Tag'}, {mapRegions.Tag}' )
+            obj.hRegions = hRegions;
+
+            % A region with an empty tag is the map boundary; keep a handle
+            % so its color can be set with the appearance.
+            isBoundary = cellfun(@isempty, {mapRegions.Tag});
+            if any(isBoundary)
+                obj.hMapBoundary = hRegions(isBoundary);
+            end
+        end
+
+        function redrawMap(obj)
+        %redrawMap Replace the map graphics with the current atlas.
+        %   Placed map objects (windows, FoVs, injections) are left intact
+        %   since they share the bregma-relative coordinate frame.
+
+            % Remove the existing map graphics.
+            delete(obj.hRegions(isvalid(obj.hRegions)))
+            obj.hRegions = [];
+            if ~isempty(obj.hMapBoundary)
+                delete(obj.hMapBoundary(isvalid(obj.hMapBoundary)))
+                obj.hMapBoundary = [];
+            end
+            if ~isempty(obj.hMapLabels)
+                delete(obj.hMapLabels(isvalid(obj.hMapLabels)))
+                obj.hMapLabels = [];
+            end
+            if ~isempty(obj.hHighlightedRegion) && isvalid(obj.hHighlightedRegion)
+                obj.hHighlightedRegion.Vertices = ones(1,2);
+                obj.hHighlightedRegion.Faces = 1;
+            end
+
+            % Update the axis frame to the new atlas.
+            limits = obj.Atlas.getAxisLimits();
+            xLim = limits(1:2);
+            yLim = limits(3:4);
+            setappdata(obj.hAxes, 'XLimOrig', xLim)
+            setappdata(obj.hAxes, 'YLimOrig', yLim)
+            obj.hAxes.XLim = xLim;
+            obj.hAxes.YLim = yLim;
+            obj.hAxes.XTick = ceil(xLim(1)):floor(xLim(2));
+            obj.hAxes.YTick = ceil(yLim(1)):floor(yLim(2));
+            obj.setAxesPosition()
+
+            % Draw the new map and push it beneath the placed map objects.
+            % hRegions already includes the boundary region, if any.
+            obj.plotMap()
+            if ~isempty(obj.hRegions)
+                uistack(obj.hRegions(:), 'bottom')
+            end
+
+            % Re-apply appearance so boundary color and transparency match.
+            obj.setAppearance()
+        end
+
+        function updateAtlasMenu(obj)
+        %updateAtlasMenu Check the menu item for the active atlas.
+
+            for name = fovmanager.atlas.Atlas.available()
+                hItem = findobj(obj.hFigure, 'Tag', char("atlas:" + name));
+                if ~isempty(hItem)
+                    hItem.Checked = matlab.lang.OnOffSwitchState(name == obj.Atlas.Name);
+                end
+            end
         end
 
         function addToolbar(obj)
@@ -742,6 +832,25 @@ classdef App < handle
     end
 
     methods
+
+        function switchAtlas(obj, atlasName)
+        %switchAtlas Change the active brain atlas while the app is running.
+        %
+        %   app.switchAtlas("allen") replaces the map with the given atlas,
+        %   updates the axis frame and the Atlas menu, and leaves placed map
+        %   objects intact. No-op if the atlas is already active.
+
+            atlasName = string(atlasName);
+            if atlasName == obj.Atlas.Name
+                return
+            end
+
+            obj.Atlas = fovmanager.atlas.Atlas.fromName(atlasName);
+            setpref('fovmanager', 'atlasChoice', char(atlasName))
+
+            obj.redrawMap()
+            obj.updateAtlasMenu()
+        end
 
         function S = getFovOrientation(obj)
             % Translate fieldnames from settings file to fieldnames for
@@ -1177,27 +1286,27 @@ classdef App < handle
                 %obj.updateCurrentPoint()
                 %obj.showGraphicalHandle(obj.hCurrentPoint)
 
-                [regionInd, regionName] = fovmanager.utility.atlas.getRegionAtPoint(pointerCoords(1, 1:2));
-
-                hPatch = findobj(obj.hAxes, 'Type', 'Polygon');
-                hPatch = flipud(hPatch);
+                [~, regionName] = obj.Atlas.getRegionAtPoint(pointerCoords(1, 1:2));
 
                 info = sprintf('x = %.2f, y = %.2f', pointerCoords(1,1), pointerCoords(1,2) );
 
-                if regionInd >= 31; regionInd = regionInd+1; end
+                % Find the plotted region with a matching tag to highlight.
+                hRegion = [];
+                if regionName ~= "" && regionName ~= "n/a" && ~isempty(obj.hRegions)
+                    hRegion = findobj(obj.hRegions, 'flat', 'Tag', char(regionName));
+                end
 
-                if ~isempty(hPatch) && regionInd ~= 0
+                if ~isempty(hRegion)
 
-                    currentPatch = hPatch(regionInd);
-                    vertices = currentPatch.Shape.Vertices;
+                    vertices = hRegion(1).Shape.Vertices;
 
-                    if currentPatch.Shape.NumHoles == 1
-                        whereIsNan = find(isnan(vertices(:,1)));
-                        vertices = vertices(1:whereIsNan-1, :);
-                        f = 1:whereIsNan-1;
-                    else
-                        f=1:length(vertices);
+                    % Highlight the first boundary loop (holes and separate
+                    % hemisphere parts are delimited by NaN rows).
+                    firstNan = find(isnan(vertices(:,1)), 1, 'first');
+                    if ~isempty(firstNan)
+                        vertices = vertices(1:firstNan-1, :);
                     end
+                    f = 1:size(vertices, 1);
 
                     % Update the patch to lay on top of the region which is
                     % currently under the mouse pointer and make it
@@ -1211,9 +1320,6 @@ classdef App < handle
                     obj.hHighlightedRegion.FaceAlpha = 0.3;
 
                     info = sprintf('%s\nRegion: %s', info, regionName);
-%                     currentPatch.EdgeColor = 'k';
-%                     currentPatch.EdgeColor = currentPatch.FaceColor * 0.8;
-%                     currentPatch.LineWidth = 2;
                 else
                     obj.hHighlightedRegion.Vertices = ones(1,2);
                     obj.hHighlightedRegion.Faces = 1;
@@ -2268,11 +2374,9 @@ classdef App < handle
 
         function resetZoom(obj, ~, ~)
 
-            % Todo. Set limits based on map limits. When multiple maps are
-            % available.
-
-            obj.hAxes.XLim = [-6, 6];
-            obj.hAxes.YLim = [-9, 7];
+            limits = obj.Atlas.getAxisLimits();
+            obj.hAxes.XLim = limits(1:2);
+            obj.hAxes.YLim = limits(3:4);
         end
 
 % % % % Callback Methods

@@ -1,0 +1,83 @@
+classdef Atlas < handle
+%Atlas Interface for a brain atlas that provides a dorsal surface map.
+%
+%   An Atlas exposes the cortical surface as a set of region polyshapes in
+%   bregma-relative millimeter coordinates, together with the axis frame in
+%   which they are drawn and a point-to-region lookup. Concrete subclasses
+%   (PaxinosAtlas, AllenCcfAtlas) supply the data for a specific atlas.
+%
+%   Use Atlas.fromName to construct the atlas for a given choice:
+%
+%       atlas = fovmanager.atlas.Atlas.fromName("allen");
+
+    properties (SetAccess = immutable)
+        Name (1,1) string          % Identifier, e.g. "paxinos" or "allen"
+        DisplayName (1,1) string   % Human-readable name shown to the user
+    end
+
+    methods (Abstract)
+        % getDorsalRegions Region polyshapes of the cortical surface.
+        %   Returns a struct array with fields Shape (polyshape), FaceColor
+        %   (1x3 RGB) and Tag (region acronym/name). A region with an empty
+        %   Tag is treated as the map boundary/outline when drawing.
+        regions = getDorsalRegions(obj)
+
+        % getAxisLimits Axis frame as [xMin xMax yMin yMax] in mm.
+        limits = getAxisLimits(obj)
+
+        % getRegionAtPoint Region index and name at a map point [x y] (mm).
+        [regionIndex, regionName] = getRegionAtPoint(obj, point)
+    end
+
+    methods
+        function obj = Atlas(name, displayName)
+            arguments
+                name (1,1) string
+                displayName (1,1) string
+            end
+            obj.Name = name;
+            obj.DisplayName = displayName;
+        end
+
+        function color = getRegionEdgeColor(obj) %#ok<MANU>
+        %getRegionEdgeColor Edge color used when drawing regions.
+        %   Returns 'none' by default; subclasses whose region colors are
+        %   hard to distinguish can override this to draw region borders.
+            color = 'none';
+        end
+    end
+
+    methods (Static)
+        function names = available()
+        %available Identifiers of the atlases that can be constructed.
+            names = ["paxinos", "allen"];
+        end
+
+        function displayNames = availableDisplayNames()
+        %availableDisplayNames Display names aligned with available().
+            names = fovmanager.atlas.Atlas.available();
+            displayNames = strings(size(names));
+            for i = 1:numel(names)
+                displayNames(i) = fovmanager.atlas.Atlas.fromName(names(i)).DisplayName;
+            end
+        end
+
+        function obj = fromName(name)
+        %fromName Construct the atlas for a given choice.
+            arguments
+                name (1,1) string = "paxinos"
+            end
+
+            switch lower(name)
+                case "paxinos"
+                    obj = fovmanager.atlas.PaxinosAtlas();
+                case "allen"
+                    obj = fovmanager.atlas.AllenCcfAtlas();
+                otherwise
+                    error("fovmanager:atlas:UnknownAtlas", ...
+                        "Unknown atlas '%s'. Available atlases: %s.", ...
+                        name, strjoin(fovmanager.atlas.Atlas.available(), ", "))
+            end
+        end
+    end
+end
