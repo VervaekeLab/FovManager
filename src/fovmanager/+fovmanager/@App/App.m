@@ -878,6 +878,14 @@ classdef App < handle
             obj.hAnnotationAxes.Visible = 'off';
             obj.hAnnotationAxes.HandleVisibility = 'off';
 
+            % This is a display-only overlay sitting on top of the map axes.
+            % Make it transparent to mouse picking so clicks reach the map
+            % axes below; otherwise it swallows the button-down events the
+            % zoom/pan pointer tools rely on (R2025a+ no longer lets clicks
+            % pass through an invisible axes automatically).
+            obj.hAnnotationAxes.PickableParts = 'none';
+            obj.hAnnotationAxes.HitTest = 'off';
+
             %obj.plotCurrentPoint()
             obj.plotInfoBox()
 
