@@ -3,7 +3,7 @@ classdef App < handle
     properties (Constant, Hidden = true)
         DEFAULT_SETTINGS = fovmanager.App.getDefaultSettings()
         USE_DEFAULT_SETTINGS = false;
-        ICONS = uim.style.iconSet(fovmanager.App.getIconPath)
+        ICONS = uim.style.IconSet(fovmanager.App.getIconPath)
 
         PLOTCOLORS = struct('EdgeColor', ones(1,3)*0.2, ...
                             'EdgeColorSelected', 'g')
@@ -104,18 +104,19 @@ classdef App < handle
                 obj.initializeGuiSimple()
             end
 
-            obj.pointerManager = uim.interface.pointerManager(obj.hFigure, ...
+            obj.pointerManager = uim.interface.PointerManager(obj.hFigure, ...
                 obj.hAxes, {'zoomIn', 'zoomOut', 'pan', 'dataCursor'});
 
-            hDataCursor = obj.pointerManager.pointers.dataCursor;
-            hDataCursor.buttonMotionCallback = @obj.onMouseOver;
+            hDataCursor = obj.pointerManager.Pointers.dataCursor;
+            hDataCursor.CursorMovedFcn = @obj.onMouseOver;
 
             el = listener(hDataCursor, 'ToggledPointerTool', @obj.onDataCursorToggled);
             obj.DataCursorToggledListener = el;
 
-            % Create UIComponentCanvas for drawing uicontrols and widget on
-            uicc = uim.UIComponentCanvas(obj.hFigure);
-            setappdata(obj.hFigure, 'UIComponentCanvas', uicc);
+            % Create UIComponentCanvas for drawing uicontrols and widget on.
+            % The canvas registers itself in the figure's appdata;
+            % consumers retrieve it via UIComponentCanvas.getOrCreate.
+            uim.UIComponentCanvas(obj.hFigure);
 
             obj.addComponents()
             obj.addToolbar()
@@ -269,8 +270,8 @@ classdef App < handle
             obj.hSlider.TextColor = S.AxesForegroundColor;
 
             % Set color of data cursor
-            hDataCursor = obj.pointerManager.pointers.dataCursor;
-            hDataCursor.cursorColor = S.AxesForegroundColor;
+            hDataCursor = obj.pointerManager.Pointers.dataCursor;
+            hDataCursor.CursorColor = S.AxesForegroundColor;
 
             % Set map region transparency and boundary color.
             if ~isempty(obj.hRegions)
@@ -381,7 +382,7 @@ classdef App < handle
                  disableDefaultInteractivity(obj.hAxes)
             end
 
-            obj.msgBox = uim.widget.messageBox(obj.hAxes, 'Units', 'pixel', ...
+            obj.msgBox = uim.widget.MessageBox(obj.hAxes, 'Units', 'pixel', ...
                             'MinSize', [300, 50]);
 
             % Define slider position and add slidebar
@@ -389,7 +390,7 @@ classdef App < handle
             sliderPosX = sum(obj.hAxes.Position([1,3])) - sliderSize(1) - 5;
             sliderPosY = sum(obj.hAxes.Position([2,4])) - sliderSize(2) - 20;
 
-            obj.hSlider = uim.widget.slidebar('Parent', obj.hFigure, 'Units', 'pixel');
+            obj.hSlider = uim.widget.Slider('Parent', obj.hFigure, 'Units', 'pixel');
             %obj.hSlider.Units = 'pixel';
             obj.hSlider.Position = [sliderPosX, sliderPosY, sliderSize];
             obj.hSlider.Visible = 'off';
@@ -732,7 +733,7 @@ classdef App < handle
             padX = sum(obj.mouseDropdownMenu.Position([1,3])) + 8;
 
             % Create toolbar
-            hToolbar = uim.widget.toolbar(uicc, ...
+            hToolbar = uim.widget.Toolbar(uicc, ...
                 'Margin', [0,0,0,0],      'ComponentAlignment', 'left', ...
                 'BackgroundAlpha', 0.7,     'DarkMode', 'off', ...
                 'BackgroundColor', 'k',     'BackgroundMode', 'full', ...
@@ -740,8 +741,8 @@ classdef App < handle
                 'Spacing', 8);
 
             hToolbar.addSeparator()
-            hToolbar.addButton('Icon', obj.ICONS.zoomIn, 'Mode', 'togglebutton', 'Tag', 'zoomIn', 'Tooltip', 'Zoom In (q)', 'Style', uim.style.buttonDarkMode)%, 'CornerRadius', 0, 'Style', uim.style.buttonLightMode')
-            hToolbar.addButton('Icon', obj.ICONS.zoomOut, 'Mode', 'togglebutton', 'Tag', 'zoomOut', 'Tooltip', 'Zoom Out (w)', 'Style', uim.style.buttonDarkMode)%, 'Style', uim.style.buttonLightMode2)
+            hToolbar.addButton('Icon', obj.ICONS.zoomIn, 'Mode', 'togglebutton', 'Tag', 'zoomIn', 'Tooltip', 'Zoom In (q)', 'Style', uim.style.ButtonDarkMode)%, 'CornerRadius', 0, 'Style', uim.style.ButtonLightMode')
+            hToolbar.addButton('Icon', obj.ICONS.zoomOut, 'Mode', 'togglebutton', 'Tag', 'zoomOut', 'Tooltip', 'Zoom Out (w)', 'Style', uim.style.ButtonDarkMode)%, 'Style', uim.style.ButtonLightMode2)
             %hToolbar.addButton('Icon', obj.ICONS.resetZoom, 'Type', 'pushbutton', 'Tag', 'resetZoom', 'Tooltip', 'Reset Zoom', 'ButtonDownFcn', @obj.resetZoom)
             hToolbar.addButton('Icon', obj.ICONS.hand4, 'Mode', 'togglebutton', 'Tag', 'pan', 'Tooltip', 'Pan (y)')
             hToolbar.addButton('Icon', obj.ICONS.cursor, 'Mode', 'togglebutton', 'Tag', 'dataCursor', 'Tooltip', 'Info Cursor (x)')
@@ -767,7 +768,7 @@ classdef App < handle
                 pointerMode = pointerModes{i};
                 hBtn = hToolbar.getHandle(pointerMode);
                 hBtn.Callback = @(~,~) togglePointerMode(hPm, pointerMode);
-                hBtn.addToggleListener(hPm.pointers.(pointerMode), 'ToggledPointerTool')
+                hBtn.addToggleListener(hPm.Pointers.(pointerMode), 'ToggledPointerTool')
             end
 
 % %             % Add toolbar to the widget property.
@@ -1358,7 +1359,7 @@ classdef App < handle
 
         function mousePressAxes(obj, ~, ~)
 
-            if ~isempty(obj.pointerManager.currentPointerTool)
+            if ~isempty(obj.pointerManager.CurrentPointerTool)
                 return
             end
 
@@ -2126,8 +2127,8 @@ classdef App < handle
 
             % adaptstion to easily use pointertools without major
             % modifications
-            if ~isempty(obj.pointerManager.currentPointerTool)
-                obj.pointerManager.currentPointerTool.onButtonDown(src, event)
+            if ~isempty(obj.pointerManager.CurrentPointerTool)
+                obj.pointerManager.CurrentPointerTool.onButtonDown(src, event)
                 return
             end
 
