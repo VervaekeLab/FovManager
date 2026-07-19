@@ -111,6 +111,31 @@ classdef TestAtlas < matlab.unittest.TestCase
             testCase.verifyEqual(id, 0);
         end
 
+        function currentFollowsAtlasChoicePreference(testCase)
+            originalChoice = '';
+            if ispref("fovmanager", "atlasChoice")
+                originalChoice = getpref("fovmanager", "atlasChoice");
+            end
+            testCase.addTeardown(@() restoreChoice(originalChoice));
+
+            setpref("fovmanager", "atlasChoice", "allen")
+            testCase.verifyEqual(fovmanager.atlas.Atlas.current().Name, "allen");
+
+            setpref("fovmanager", "atlasChoice", "paxinos")
+            testCase.verifyEqual(fovmanager.atlas.Atlas.current().Name, "paxinos");
+
+            function restoreChoice(choice)
+                if ~isempty(choice)
+                    setpref("fovmanager", "atlasChoice", choice)
+                end
+            end
+        end
+
+        function paxinosReportsNoDepthVolume(testCase)
+            atlas = fovmanager.atlas.Atlas.fromName("paxinos");
+            testCase.verifyFalse(atlas.hasDepthVolume());
+        end
+
         function atlasWithoutDepthVolumeReportsAndErrors(testCase)
             atlas = fovmanager.atlas.Atlas.fromName("waxholm");
 

@@ -131,11 +131,24 @@ classdef FoV < fovmanager.mapobject.BaseObject
                 infoText = sprintf('Session ID: %s\n', strrep(obj.currentSession, '_', '-'));
             end
 
-            fovLocs = fovmanager.utility.atlas.assignFovLocation(obj);
-            infoText = sprintf('%sFov Region: %s\n', infoText, fovLocs{1});
+            % Region is read from the atlas that is currently selected, so
+            % the label follows the active atlas rather than being fixed to
+            % one map.
+            atlas = fovmanager.atlas.Atlas.current();
+            [~, regionName] = atlas.getRegionAtPoint(obj.center);
+            infoText = sprintf('%sFov Region: %s\n', infoText, regionName);
 
             if ~isempty(obj.depth)
-                infoText = sprintf('%sFov Depth: %d um\n', infoText, round(mean(obj.depth)));
+                depthInMicron = round(mean(obj.depth));
+                infoText = sprintf('%sFov Depth: %d um\n', infoText, depthInMicron);
+
+                % Depth-aware (2.5D) structure, when the atlas has a volume.
+                if atlas.hasDepthVolume()
+                    structureName = atlas.getRegionAtDepth(obj.center, ...
+                        depthInMicron / 1000);
+                    infoText = sprintf('%sStructure at depth: %s\n', ...
+                        infoText, structureName);
+                end
             end
 
             if ~isempty(obj.nRois)
@@ -147,6 +160,39 @@ classdef FoV < fovmanager.mapobject.BaseObject
             end
 
 %             hTxt.String = infoText;
+        end
+
+        function setDepth(obj)
+        %setDepth Prompt for the imaging depth below the cortical surface.
+        %
+        %   The depth is stored in micrometers and is used to look up the
+        %   structure at that depth in atlases that provide a volume.
+
+            if isempty(obj.depth)
+                currentValue = '';
+            else
+                currentValue = num2str(round(mean(obj.depth)));
+            end
+
+            answer = inputdlg("Imaging depth below the surface (um):", ...
+                "Set FoV Depth", 1, {currentValue});
+            if isempty(answer)
+                return
+            end
+
+            if strlength(strtrim(answer{1})) == 0
+                obj.depth = [];
+            else
+                newDepth = str2double(answer{1});
+                if isnan(newDepth) || newDepth < 0
+                    errordlg("Depth must be a non-negative number in um.", ...
+                        "Invalid depth")
+                    return
+                end
+                obj.depth = newDepth;
+            end
+
+            obj.updateInfo()
         end
 
         function fromStruct(obj, S)
@@ -476,6 +522,9 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             mitem = uimenu(m, 'Text', 'Resize FoV');
             mitem.Callback = @fmHandle.startResizeFov;
+
+            mitem = uimenu(m, 'Text', 'Set FoV Depth...');
+            mitem.Callback = @(src, event) obj.setDepth();
 
             mitem = uimenu(m, 'Text', 'Delete FoV', 'Separator', 'on');
             mitem.Callback = @obj.requestdelete;

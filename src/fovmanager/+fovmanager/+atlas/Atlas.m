@@ -45,6 +45,12 @@ classdef Atlas < handle
         %   hard to distinguish can override this to draw region borders.
             color = 'none';
         end
+
+        function tf = hasDepthVolume(obj) %#ok<MANU>
+        %hasDepthVolume True if the atlas supports depth-aware lookup.
+        %   False by default; volume-backed atlases override this.
+            tf = false;
+        end
     end
 
     methods (Static)
@@ -60,6 +66,25 @@ classdef Atlas < handle
             for i = 1:numel(names)
                 displayNames(i) = fovmanager.atlas.Atlas.fromName(names(i)).DisplayName;
             end
+        end
+
+        function obj = current()
+        %current Atlas for the active atlasChoice preference.
+        %
+        %   Returns a cached instance so callers such as map objects can
+        %   query the active atlas cheaply. The cache is rebuilt when the
+        %   atlasChoice preference changes, so runtime atlas switching is
+        %   picked up automatically.
+
+            persistent cachedAtlas cachedName
+
+            name = string(getpref('fovmanager', 'atlasChoice', 'paxinos'));
+
+            if isempty(cachedAtlas) || ~isvalid(cachedAtlas) || cachedName ~= name
+                cachedAtlas = fovmanager.atlas.Atlas.fromName(name);
+                cachedName = name;
+            end
+            obj = cachedAtlas;
         end
 
         function obj = fromName(name)
