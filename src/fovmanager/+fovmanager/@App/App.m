@@ -459,8 +459,6 @@ classdef App < handle
             mItem(1) = uimenu(obj.hFigure, 'Text', 'File');
             mSubItem(1) = uimenu(mItem(1), 'Text', 'Open Recent Fov Inventory');
 
-            % todo update when new inventories are loaded, not just on
-            % startup
             obj.setSubMenuRecentFiles(mSubItem(1))
 
             mSubItem(2) = uimenu(mItem(1), 'Text', 'Load Fov Inventory', 'Separator', 'on');
@@ -2573,7 +2571,6 @@ classdef App < handle
         end
 
         function showMinorGrid(obj, src, ~)
-            % Todo...
 
             switch src.Text
                 case 'Show Fine Grid'
@@ -2815,8 +2812,6 @@ classdef App < handle
 
         function fovCenter = getFovCenter(sessionID)
 
-            % sessionID = validateSessionID(sessionID, 'any'); Non-existent
-            % function. Todo: Find function or remove
             numSessions = numel(sessionID);
 
             fovCenter = nan(numSessions, 2);
@@ -2831,8 +2826,6 @@ classdef App < handle
 
             % Todo: Merge this with another function.
 
-            % sessionID = validateSessionID(sessionID, 'any'); Non-existent
-            % function. Find function or remove
             numSessions = numel(sessionID);
 
             fovLabel = cell(numSessions, 1);
