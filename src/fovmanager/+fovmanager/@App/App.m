@@ -1554,7 +1554,13 @@ classdef App < handle
 
             if isempty(mouseId); return; end
 
-            % Todo: Check if mouse is already in list
+            % Mouse ids index the database, so a second entry with an id
+            % already in it would make every lookup by id ambiguous.
+            if any(strcmp({obj.fovDatabase.MouseId}, mouseId))
+                obj.msgBox.displayMessage(...
+                    sprintf('Mouse %s is already in the list.', mouseId), 2)
+                return
+            end
 
             % Add mouse info to database
             obj.fovDatabase(end+1).MouseId = mouseId;
