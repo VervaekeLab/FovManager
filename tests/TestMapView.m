@@ -60,8 +60,7 @@ classdef TestMapView < matlab.unittest.TestCase
         end
 
         function showMapFollowsTheSelectedAtlas(testCase)
-            testCase.assumeNotEmpty(which("uim.utility.parseNameValue"), ...
-                "ui-mechanics-matlab is not on the path.")
+            testCase.assertUiMechanicsAvailable()
             testCase.useAtlasChoice("allen")
 
             [fig, ax] = fovmanager.App.showMap();
@@ -73,8 +72,7 @@ classdef TestMapView < matlab.unittest.TestCase
         end
 
         function showMapAtlasOptionOverridesTheSelection(testCase)
-            testCase.assumeNotEmpty(which("uim.utility.parseNameValue"), ...
-                "ui-mechanics-matlab is not on the path.")
+            testCase.assertUiMechanicsAvailable()
             testCase.useAtlasChoice("allen")
 
             [fig, ax] = fovmanager.App.showMap("Atlas", "paxinos");
@@ -86,8 +84,7 @@ classdef TestMapView < matlab.unittest.TestCase
         end
 
         function showMapDrawsIntoAGivenAxes(testCase)
-            testCase.assumeNotEmpty(which("uim.utility.parseNameValue"), ...
-                "ui-mechanics-matlab is not on the path.")
+            testCase.assertUiMechanicsAvailable()
             testCase.useAtlasChoice("paxinos")
 
             axIn = testCase.createAxes();
@@ -100,6 +97,19 @@ classdef TestMapView < matlab.unittest.TestCase
     end
 
     methods (Access = private)
+        function assertUiMechanicsAvailable(testCase)
+        %assertUiMechanicsAvailable Fail if ui-mechanics-matlab is missing.
+        %
+        %   App.showMap parses its options with uim.utility.parseNameValue,
+        %   so the tests that cover it need ui-mechanics-matlab. A missing
+        %   dependency fails rather than filters these tests: they are the
+        %   ones that show a drawn map follows the selected atlas, and a
+        %   suite that skipped them would still report green.
+            testCase.assertNotEmpty(which("uim.utility.parseNameValue"), ...
+                "ui-mechanics-matlab must be on the path to test " + ...
+                "fovmanager.App.showMap.")
+        end
+
         function ax = createAxes(testCase)
         %createAxes Axes in an invisible figure, closed when the test ends.
             fig = figure("Visible", "off");
