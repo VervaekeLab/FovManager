@@ -2882,7 +2882,6 @@ classdef App < handle
                 if numel(sInds) > 2; sInds = sInds(1:2); end
 
                 areaLabels = {mapRegions(sInds).Tag};
-                areaLabels = areaLabels(~isempty(areaLabels));
 
                 thisFovLabel = strjoin(areaLabels, ' - ');
                 thisFovLabel = sprintf('%s (AP: %.2fmm, ML: %.2fmm)', thisFovLabel, thisFov.center(2), thisFov.center(1));
