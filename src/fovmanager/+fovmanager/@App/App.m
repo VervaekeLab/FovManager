@@ -591,28 +591,7 @@ classdef App < handle
             hold(obj.hAxes, 'on')
 
             % Axis frame is defined by the selected atlas.
-            limits = obj.Atlas.getAxisLimits();
-            xLim = limits(1:2);
-            yLim = limits(3:4);
-
-            setappdata(obj.hAxes, 'XLimOrig', xLim)
-            setappdata(obj.hAxes, 'YLimOrig', yLim)
-
-            obj.hAxes(1).XLim = xLim;
-            obj.hAxes(1).YLim = yLim;
-            obj.hAxes(1).XTick = ceil(xLim(1)):floor(xLim(2));
-            obj.hAxes(1).YTick = ceil(yLim(1)):floor(yLim(2));
-            obj.hAxes(1).DataAspectRatio = [1 1 1];
-            obj.hAxes(1).DataAspectRatioMode = 'manual';
-
-            obj.hAxes.GridLineStyle = '-';
-            obj.hAxes.MinorGridLineStyle = '-';
-
-            obj.hAxes.XGrid = 'on';
-            obj.hAxes.YGrid = 'on';
-            obj.hAxes.XMinorTick = 'on';
-            obj.hAxes.YMinorTick = 'on';
-            obj.hAxes.Box = 'on';
+            fovmanager.view.configureMapAxes(obj.hAxes, obj.Atlas)
 
             obj.hAxes.ButtonDownFcn = @obj.mousePressAxes;
         end
@@ -640,23 +619,13 @@ classdef App < handle
         function plotMap(obj)
         %plotMap Plot the dorsal surface map for the selected atlas
 
-            mapRegions = obj.Atlas.getDorsalRegions();
-            edgeColor = obj.Atlas.getRegionEdgeColor();
+            [obj.hRegions, hBoundary] = fovmanager.view.plotDorsalMap( ...
+                obj.hAxes, obj.Atlas);
 
-            hold(obj.hAxes, 'on')
-
-            hRegions = plot(obj.hAxes, cat(1, mapRegions.Shape) );
-            set(hRegions, 'PickableParts', 'none', 'HitTest', 'off' )
-            set(hRegions, 'FaceAlpha', 1, 'EdgeColor', edgeColor, 'LineWidth', 0.5)
-            set(hRegions, {'FaceColor'}, {mapRegions.FaceColor}' )
-            set(hRegions, {'Tag'}, {mapRegions.Tag}' )
-            obj.hRegions = hRegions;
-
-            % A region with an empty tag is the map boundary; keep a handle
-            % so its color can be set with the appearance.
-            isBoundary = cellfun(@isempty, {mapRegions.Tag});
-            if any(isBoundary)
-                obj.hMapBoundary = hRegions(isBoundary);
+            % Keep the boundary handle so its color can be set with the
+            % appearance.
+            if ~isempty(hBoundary)
+                obj.hMapBoundary = hBoundary;
             end
         end
 
@@ -682,15 +651,7 @@ classdef App < handle
             end
 
             % Update the axis frame to the new atlas.
-            limits = obj.Atlas.getAxisLimits();
-            xLim = limits(1:2);
-            yLim = limits(3:4);
-            setappdata(obj.hAxes, 'XLimOrig', xLim)
-            setappdata(obj.hAxes, 'YLimOrig', yLim)
-            obj.hAxes.XLim = xLim;
-            obj.hAxes.YLim = yLim;
-            obj.hAxes.XTick = ceil(xLim(1)):floor(xLim(2));
-            obj.hAxes.YTick = ceil(yLim(1)):floor(yLim(2));
+            fovmanager.view.configureMapAxes(obj.hAxes, obj.Atlas)
             obj.setAxesPosition()
 
             % Draw the new map and push it beneath the placed map objects.
@@ -2873,16 +2834,18 @@ classdef App < handle
             allFovs = fovmanager.App.findFovFromSession(sessionID);
             if isempty(allFovs); return; end
 
-            tmpFig = fovmanager.view.openAtlas("paxinos", "Visibility", "invisible");
+            atlas = fovmanager.atlas.Atlas.current();
+            mapRegions = atlas.getDorsalRegions();
 
-            h = findobj(tmpFig, 'Type', 'Polygon');
-            h(31) = [];
+            % A region with an empty tag is the map boundary rather than a
+            % cortical area, so it can not label a FoV.
+            mapRegions(cellfun(@isempty, {mapRegions.Tag})) = [];
 
-            ax = findobj(tmpFig, 'type', 'Axes');
-            xMin = ax.XLim(1);
-            yMin = ax.YLim(1);
-            xRange = uim.utility.range(ax.XLim);
-            yRange = uim.utility.range(ax.YLim);
+            limits = atlas.getAxisLimits();
+            xMin = limits(1);
+            yMin = limits(3);
+            xRange = uim.utility.range(limits(1:2));
+            yRange = uim.utility.range(limits(3:4));
             m = 100;
 
             for iSession = 1:numSessions
@@ -2895,11 +2858,11 @@ classdef App < handle
                 fovMask = poly2mask(fovX, fovY, yRange*m, xRange*m);
                 fovArea = bwarea(fovMask);
 
-                overlap = zeros(numel(h), 1);
+                overlap = zeros(numel(mapRegions), 1);
 
-                for i = 1:numel(h)
+                for i = 1:numel(mapRegions)
                     % Find center of mass for placement of text.
-                   edge = h(i).Shape.Vertices;
+                   edge = mapRegions(i).Shape.Vertices;
                    x = (edge(:,1) - xMin)*m;
                    y = (edge(:,2) - yMin)*m;
 
@@ -2918,7 +2881,7 @@ classdef App < handle
                 sInds = sInds(keep);
                 if numel(sInds) > 2; sInds = sInds(1:2); end
 
-                areaLabels = {h(sInds).Tag};
+                areaLabels = {mapRegions(sInds).Tag};
                 areaLabels = areaLabels(~isempty(areaLabels));
 
                 thisFovLabel = strjoin(areaLabels, ' - ');
@@ -3051,10 +3014,10 @@ classdef App < handle
         % Methods to plot the brain map and
 
         function [fig, ax] = showMap(varargin)
-        % showMap - Plot the paxinos dorsal surface map
+        % showMap - Plot the dorsal surface map of a brain atlas
         %
         %   fovmanager.App.showMap() open a new figure with the dorsal brain
-        %   surface map.
+        %   surface map of the selected atlas.
         %
         %   fovmanager.App.showMap(ax) creates the map in the in the axes
         %   specified by ax
@@ -3064,46 +3027,59 @@ classdef App < handle
         %
         %   Name, Value pair arguments:
         %
+        %       'Atlas'      (string)     : Name of the atlas to plot. Default
+        %                                   is the selected atlas
         %       'Grayscale'  (logical)    : Show map in grayscale or color
         %       'ShowLabels' (logical)    : Show region text labels on the map
         %       'LabelHemisphere' (char)  : 'left' | 'right' Hemisphere to label
 
             def = struct(...
+                'Atlas', '', ...
                 'Grayscale', false, ...
                 'ShowLabels', false, ...
                 'LabelHemisphere', 'right' );
 
-            % Open the figure with the brain map
-            fig = fovmanager.view.openAtlas("paxinos", "Visibility", "invisible");
-            ax = findobj(fig, 'Type', 'axes');
-
-            % Check if axes is given as input and make figure and axes if not.
+            % Check if axes is given as input.
+            axIn = matlab.graphics.axis.Axes.empty;
             if ~isempty(varargin) && isa(varargin{1}, 'matlab.graphics.axis.Axes')
                 axIn = varargin{1};
-
-                % Copy the map regions to the input axes.
-                for i = 1:numel(ax.Children)
-                    copyobj(ax.Children(i), axIn)
-                end
-
-                % Configure axis.
-                axis(axIn, 'equal')
-                axIn.XLim = ax.XLim;
-                axIn.YLim = ax.YLim;
-
-                close(fig)
-
-                ax = axIn;
                 varargin = varargin(2:end);
-
-            else
-                fig.Color = [1,1,1];
-                ax.Position(1) = 0.115;
-                fig.Visible = 'on';
             end
 
             % Get parameters given as input
             opt = uim.utility.parseNameValue(def, varargin{:});
+
+            if isempty(opt.Atlas)
+                atlas = fovmanager.atlas.Atlas.current();
+            else
+                atlas = fovmanager.atlas.Atlas.fromName(string(opt.Atlas));
+            end
+
+            % Make figure and axes if no axes was given. The axes width
+            % follows the aspect ratio of the map and the figure wraps
+            % around the axes, as in the main app window.
+            if isempty(axIn)
+                margins = fovmanager.App.figureMargins;
+                figureHeight = fovmanager.App.figureSizeSmall(2);
+                axesHeight = figureHeight - sum(margins([2,4]));
+
+                limits = atlas.getAxisLimits();
+                mapAspectRatio = (limits(2) - limits(1)) / (limits(4) - limits(3));
+                axesWidth = axesHeight * mapAspectRatio;
+
+                fig = figure('Visible', 'off', 'Color', [1,1,1]);
+                fig.Position(3:4) = ...
+                    [axesWidth + sum(margins([1,3])), figureHeight];
+
+                ax = axes(fig, 'Units', 'pixel');
+                ax.Position = [margins(1:2), axesWidth, axesHeight];
+            else
+                fig = ancestor(axIn, 'figure');
+                ax = axIn;
+            end
+
+            fovmanager.view.configureMapAxes(ax, atlas)
+            fovmanager.view.plotDorsalMap(ax, atlas);
 
             ax.GridAlpha = 0.15;
             ax.Layer = 'top';
@@ -3122,6 +3098,12 @@ classdef App < handle
             % Add labels for regions
             if opt.ShowLabels
                 fovmanager.utility.atlas.showBrainMapLabels(ax, opt.LabelHemisphere);
+            end
+
+            % Show the finished map, so that the figure made here does not
+            % appear while it is still being drawn.
+            if isempty(axIn)
+                fig.Visible = 'on';
             end
 
             if ~nargout
