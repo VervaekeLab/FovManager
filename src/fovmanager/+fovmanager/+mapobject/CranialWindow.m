@@ -853,8 +853,6 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
         function windowShape = requestShape()
 
-            % Todo: get available windows from static method or file.
-
             windowShape = '';
 
             availableWindows = fovmanager.mapobject.CranialWindow.defaultShapes;

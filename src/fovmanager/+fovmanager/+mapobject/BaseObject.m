@@ -58,7 +58,6 @@ classdef (Abstract) BaseObject < handle
             if numel(size(obj.image)) == 2
                 obj.image = repmat(obj.image, 1,1,3);
             end
-            % Todo: Figure out if this is necessary...
         end
 
 % % % % Default methods for getting display information.
@@ -379,7 +378,6 @@ classdef (Abstract) BaseObject < handle
             h = patch(obj.guiHandle, xCoords, yCoords, 'b');
 
             h.LineWidth = obj.boundaryWidth;
-            %h.EdgeColor = fovmanager.PLOTCOLORS.EdgeColor; % Todo, implement alternative...
             h.EdgeColor = obj.boundaryColor;
             h.FaceAlpha = 0.05;
 

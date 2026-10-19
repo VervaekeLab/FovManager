@@ -1,9 +1,5 @@
 classdef App < handle & applify.mixin.UserSettings
 
-    % Todo: fix display of object center coords. Should not show when mouse
-    % is pressed on object, should appear when drag operation is started.
-    % Alternatively: Show them in the object popup textbox....
-
     properties (Constant, Hidden = true)
         DEFAULT_SETTINGS = fovmanager.App.getDefaultSettings()
         USE_DEFAULT_SETTINGS = false;
@@ -1896,11 +1892,10 @@ classdef App < handle & applify.mixin.UserSettings
             obj.textCoords.Visible = 'on';
             obj.mapCoordinatesMode = pointToDisplay;
 
-            % this is a bit hacky, but that's unfortunately how it is.
-            % Assign mouse motion listener if it is empty. It will not be
-            % empty if map object was selected. Then the startDrag assigns
-            % moveObject to mousemotion event, and moveObject already calls
-            % the updateCoordinatesMethod.
+            % WindowMouseMotionListener holds a single listener. While an
+            % object is being dragged it holds startDrag's moveObject
+            % listener, and moveObject updates the coordinates itself, so a
+            % listener is only needed when the property is empty.
             if isempty(obj.WindowMouseMotionListener)
                 el = listener(obj.hFigure, 'WindowMouseMotion', @obj.updateMapCoordinates);
                 obj.WindowMouseMotionListener = el(1);
@@ -2010,8 +2005,6 @@ classdef App < handle & applify.mixin.UserSettings
             if isa(object, 'fovmanager.mapobject.BaseObject')
                 obj.hFigure.WindowKeyPressFcn = @obj.keyPressObject;
             end
-
-            % Unselect all other handles... % Todo: Make unselect a method.
 
             % Add object to transparency slider callback
             if isa(object, 'fovmanager.mapobject.CranialWindow') || isa(object, 'fovmanager.mapobject.FoV') || isa(object, 'fovmanager.mapobject.Annotation')
