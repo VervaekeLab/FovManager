@@ -278,7 +278,7 @@ classdef (Abstract) BaseObject < handle
                 obj.updateImage()
             end
 
-            if isa(obj, 'FoV') % Stupid coding ftw.
+            if isa(obj, 'fovmanager.mapobject.FoV')
                 textLabel = 'Fov Image';
             else
                 textLabel = 'Image';
@@ -393,7 +393,7 @@ classdef (Abstract) BaseObject < handle
 
         function hIm = updateImage(obj)
 
-            if isa(obj, 'FoV') % Ugh, it hurts...
+            if isa(obj, 'fovmanager.mapobject.FoV')
                 imageName = 'Fov Image';
             else
                 imageName = 'Image';
