@@ -28,6 +28,10 @@ classdef Inventory < handle
 %       inventory.add(fovmanager.model.ImagingSession("m1234-20240131-01", fov.FovId));
 %       T = inventory.sessionTable();
 %
+%   An inventory is saved to and loaded from a MAT-file with SAVE and
+%   fovmanager.Inventory.load. LOAD also reads the files of earlier
+%   versions of the FovManager, which hold a variable named fovDb.
+%
 %   Inventory events:
 %       RecordAdded   - A record was added (fovmanager.model.RecordEventData)
 %       RecordRemoved - A record was removed (fovmanager.model.RecordEventData)
@@ -41,6 +45,16 @@ classdef Inventory < handle
         Sessions (1,:) fovmanager.model.ImagingSession = fovmanager.model.ImagingSession.empty(1, 0)
         Injections (1,:) fovmanager.model.InjectionSite = fovmanager.model.InjectionSite.empty(1, 0)
         Annotations (1,:) fovmanager.model.Annotation = fovmanager.model.Annotation.empty(1, 0)
+
+        FilePath (1,1) string = ""            % File the inventory was last loaded from or saved to
+        FileFormatVersion (1,1) double = NaN  % Format version of that file when it was loaded
+    end
+
+    properties (Constant, Hidden)
+        FormatVersion = 2  % Version of the inventory file format that save writes
+
+        % Names of the collections, parents before children.
+        CollectionNames = ["Subjects", "Windows", "Fovs", "Sessions", "Injections", "Annotations"]
     end
 
     events
@@ -49,6 +63,36 @@ classdef Inventory < handle
     end
 
     methods
+        function save(obj, filePath, options)
+        %save - Save the inventory to a MAT-file
+        %   save(inventory, filePath) writes the inventory to filePath, in
+        %   format version 2, and sets FilePath. It raises
+        %   fovmanager:Inventory:WouldOverwriteVersion1 if filePath holds
+        %   an inventory of an earlier version of the FovManager, which
+        %   that version could no longer read once it is replaced.
+        %
+        %   save(..., OverwriteVersion1=true) replaces such a file.
+
+            arguments
+                obj (1,1) fovmanager.Inventory
+                filePath (1,1) string {mustBeNonzeroLengthText}
+                options.OverwriteVersion1 (1,1) logical = false
+            end
+
+            if ~options.OverwriteVersion1 && isfile(filePath) ...
+                    && ismember("fovDb", string({whos("-file", filePath).name}))
+                error("fovmanager:Inventory:WouldOverwriteVersion1", ...
+                    "The file ""%s"" holds an inventory of an earlier version of " + ...
+                    "the FovManager, which cannot read the format saved now. Save to " + ...
+                    "another file, or pass OverwriteVersion1=true to replace it.", filePath)
+            end
+
+            fovInventory = fovmanager.internal.inventoryToFileData(obj);
+            save(filePath, "fovInventory")
+            obj.FilePath = filePath;
+            obj.FileFormatVersion = obj.FormatVersion;
+        end
+
         function record = add(obj, record)
         %add - Add a record to the inventory
         %   record = add(inventory, record) adds the record and returns it,
@@ -271,6 +315,39 @@ classdef Inventory < handle
             if ~isempty(session)
                 image = session.Image;
             end
+        end
+    end
+
+    methods (Static)
+        function obj = load(filePath)
+        %load - Load an inventory from a MAT-file
+        %   inventory = fovmanager.Inventory.load(filePath) reads an
+        %   inventory saved with save, or one saved by an earlier version
+        %   of the FovManager, which fovmanager.internal.readInventoryV1
+        %   converts. FilePath and FileFormatVersion record the file and
+        %   its format version.
+
+            arguments
+                filePath (1,1) string {mustBeFile}
+            end
+
+            variableNames = string({whos("-file", filePath).name});
+            if ismember("fovInventory", variableNames)
+                fileContents = load(filePath, "fovInventory");
+                obj = fovmanager.internal.fileDataToInventory(fileContents.fovInventory);
+                formatVersion = fileContents.fovInventory.FormatVersion;
+            elseif ismember("fovDb", variableNames)
+                fileContents = load(filePath, "fovDb");
+                obj = fovmanager.internal.readInventoryV1(fileContents.fovDb);
+                formatVersion = 1;
+            else
+                error("fovmanager:Inventory:NotAnInventoryFile", ...
+                    "The file ""%s"" holds no inventory: it has no variable named " + ...
+                    "fovInventory or fovDb.", filePath)
+            end
+
+            obj.FilePath = filePath;
+            obj.FileFormatVersion = formatVersion;
         end
     end
 
