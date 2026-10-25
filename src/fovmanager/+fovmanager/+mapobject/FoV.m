@@ -594,7 +594,7 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             % Create options list
             options = arrayfun(@(z) num2str(z, '%.3f'), zoomFactors, 'uni', 0);
-            options = cat(2, {'Load ini-file', 'Load sData'}, options, {'Other Zoom', 'Custom Size'});
+            options = cat(2, options, {'Other Zoom', 'Custom Size'});
 
             % Prompt user to select among options
             [selectedInd, tf] = listdlg(...
@@ -607,14 +607,6 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             % Find zoomfactor based on choice
             switch choice
-                case 'Load ini-file'
-                    folderPath = uigetdir();
-                    S = getSciScanMetaData(folderPath);
-                    zoomFactor = S.zoomFactor;
-
-                case 'Load sData'
-                    error('Not implemented')
-                    % Todo
                 case 'Other Zoom'
                     input = inputdlg('Enter Zoom Factor');
                     if isempty(input); return; end
