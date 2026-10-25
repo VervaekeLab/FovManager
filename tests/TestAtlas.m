@@ -1,14 +1,5 @@
-classdef TestAtlas < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestAtlas < matlab.unittest.TestCase
 %TestAtlas Verify the brain atlas abstraction and its implementations.
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            testFolder = fileparts(mfilename("fullpath"));
-            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
-        end
-    end
 
     methods (Test)
         function fromNameReturnsRequestedAtlas(testCase)

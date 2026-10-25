@@ -1,4 +1,4 @@
-classdef TestPreferences < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestPreferences < matlab.unittest.TestCase
 %TestPreferences Verify the FovManager preferences and their settings.
 
     properties (Constant, Access = private)
@@ -14,15 +14,6 @@ classdef TestPreferences < matlab.unittest.TestCase
             "DefaultInventoryFile", "", ...
             "UseDefaultInventoryFile", false, ...
             "SetupFile", "")
-    end
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            testFolder = fileparts(mfilename("fullpath"));
-            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
-        end
     end
 
     methods (TestMethodSetup)

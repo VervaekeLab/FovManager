@@ -1,17 +1,8 @@
-classdef TestSetupConfiguration < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestSetupConfiguration < matlab.unittest.TestCase
 %TestSetupConfiguration Verify reading setup files and selecting one.
 
     properties (Access = private)
         TemporaryFolder (1,1) string = ""
-    end
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            testFolder = fileparts(mfilename("fullpath"));
-            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
-        end
     end
 
     methods (TestMethodSetup)

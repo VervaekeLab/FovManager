@@ -1,18 +1,10 @@
-classdef TestBrainGlobe < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestBrainGlobe < matlab.unittest.TestCase
 %TESTBRAINGLOBE Tests for the BrainGlobe atlas download and mesh reading
 %
 %   These tests run offline. The functions that contact the BrainGlobe
 %   archive (listAtlases, and the download branch of downloadAtlas) are
 %   exercised only through their cached or local code paths, so the suite
 %   does not depend on network availability.
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-        end
-    end
 
     methods (Test) % readObjMesh
 

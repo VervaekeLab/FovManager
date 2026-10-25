@@ -1,14 +1,5 @@
-classdef TestFovDepth < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestFovDepth < matlab.unittest.TestCase
 %TestFovDepth Verify FoV region and depth reporting against the active atlas.
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            testFolder = fileparts(mfilename("fullpath"));
-            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
-        end
-    end
 
     methods (TestMethodSetup)
         function useDefaultPreferences(testCase)

@@ -1,4 +1,4 @@
-classdef TestQueryApi < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestQueryApi < matlab.unittest.TestCase
 %TestQueryApi Verify the query API on the inventory and the deprecated App methods.
 
     properties (Access = private)
@@ -6,12 +6,8 @@ classdef TestQueryApi < matlab.unittest.TestCase
     end
 
     methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            testFolder = fileparts(mfilename("fullpath"));
-            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
+        function addUiMechanics(testCase)
             uimPath = TestQueryApi.findUiMechanics();
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
             if uimPath ~= ""
                 testCase.applyFixture(matlab.unittest.fixtures.PathFixture(uimPath));
             end
