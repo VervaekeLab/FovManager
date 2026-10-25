@@ -55,4 +55,22 @@ function factoryTree = createFactoryTree()
     addSetting(factoryTree, "UseDefaultInventoryFile", ...
         FactoryValue=false, Hidden=false, ...
         ValidationFcn=@matlab.settings.mustBeLogicalScalar);
+
+    % Hidden settings hold what the app keeps between sessions without the
+    % user choosing it, so fovmanager.utility.Preferences does not expose
+    % them.
+
+    % Screen position [left, bottom] of the app window, in pixels.
+    addSetting(factoryTree, "FigureLocation", ...
+        FactoryValue=[200, 100], Hidden=true);
+
+    % Inventory files listed under File > Open Recent Fov Inventory, most
+    % recent first, padded with empty strings.
+    addSetting(factoryTree, "RecentInventoryFiles", ...
+        FactoryValue=repmat("", 9, 1), Hidden=true);
+
+    % Whether fovmanager.internal.importLegacyPreferences has run.
+    addSetting(factoryTree, "LegacyPreferencesImported", ...
+        FactoryValue=false, Hidden=true, ...
+        ValidationFcn=@matlab.settings.mustBeLogicalScalar);
 end
