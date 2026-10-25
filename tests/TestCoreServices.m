@@ -32,6 +32,32 @@ classdef TestCoreServices < matlab.unittest.TestCase
                 "fovmanager:fileio:DataLoaderNotConfigured");
         end
 
+        function roiArrayIsReadFromMatFile(testCase)
+            filePath = TestCoreServices.saveTemporaryMatFile(testCase, ...
+                struct("roiArray", struct("center", {[1, 2], [3, 4]})));
+
+            roiArray = fovmanager.fileio.getrois(filePath);
+
+            testCase.verifyEqual(numel(roiArray), 2);
+            testCase.verifyEqual(roiArray(2).center, [3, 4]);
+        end
+
+        function matFileWithoutRoiArrayRaisesClearError(testCase)
+            sData = struct("imdata", struct("roiArray", struct("center", [1, 2])));
+            filePath = TestCoreServices.saveTemporaryMatFile(testCase, struct("sData", sData));
+
+            testCase.verifyError(@() fovmanager.fileio.getrois(filePath), ...
+                "fovmanager:fileio:MissingRoiArray");
+        end
+
+        function sessionRoisAreReadThroughDataLoader(testCase)
+            fovmanager.fileio.setDataLoader(@TestCoreServices.loadSessionData);
+
+            roiArray = fovmanager.fileio.getrois("session-1");
+
+            testCase.verifyEqual(roiArray, 1);
+        end
+
         function bundledAtlasOpens(testCase)
             hFigure = fovmanager.view.openAtlas("paxinos", "Visibility", "invisible");
             testCase.addTeardown(@deleteValid, hFigure);
@@ -47,6 +73,13 @@ classdef TestCoreServices < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+        function filePath = saveTemporaryMatFile(testCase, variables)
+            folderFixture = testCase.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture);
+            filePath = fullfile(folderFixture.Folder, "rois.mat");
+            save(filePath, "-struct", "variables")
+        end
+
         function data = loadSessionData(sessionID, requestedNames)
             arguments
                 sessionID (1,1) string
