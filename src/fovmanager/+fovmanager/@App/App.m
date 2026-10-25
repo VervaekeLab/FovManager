@@ -1967,6 +1967,10 @@ classdef App < handle
             % Ignore sessions that are already part of the FoV
             ignore = currentFov.containsSession(sessionIDs);
             sessionIDs = sessionIDs(~ignore);
+            if isempty(sessionIDs)
+                obj.msgBox.displayMessage('The FoV already has these sessions', 2)
+                return
+            end
 
             obj.msgBox.displayMessage('Loading data for session(s)')
             sessionObjects = obj.createSessionObjects(sessionIDs);
