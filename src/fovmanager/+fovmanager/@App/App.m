@@ -483,16 +483,8 @@ classdef App < handle
             mSubItem(5).Callback = @obj.showTransparencySlider;
             mSubItem(5).Accelerator = 't';
 
-            mItem(7) = uimenu(obj.hFigure, 'Text', 'Atlas');
-            atlasNames = fovmanager.atlas.Atlas.available();
-            atlasLabels = fovmanager.atlas.Atlas.availableDisplayNames();
-            for i = 1:numel(atlasNames)
-                atlasName = atlasNames(i);
-                hAtlasItem = uimenu(mItem(7), 'Text', char(atlasLabels(i)));
-                hAtlasItem.Tag = char("atlas:" + atlasName);
-                hAtlasItem.Checked = matlab.lang.OnOffSwitchState(atlasName == obj.Atlas.Name);
-                hAtlasItem.Callback = @(s, e) obj.switchAtlas(atlasName);
-            end
+            mItem(7) = uimenu(obj.hFigure, 'Text', 'Atlas', 'Tag', 'Atlas Menu');
+            obj.updateAtlasMenu()
 
             mItem(4) = uimenu(obj.hFigure, 'Text', 'More');
             mSubItem(4) = uimenu(mItem(4), 'Text', 'Set Current Inventory as Default', 'Enable', 'off');
@@ -655,13 +647,77 @@ classdef App < handle
         end
 
         function updateAtlasMenu(obj)
-        %updateAtlasMenu Check the menu item for the active atlas.
+        %updateAtlasMenu List the atlases in the Atlas menu and check the active one.
+        %   The menu lists the bundled atlases, the BrainGlobe atlases whose
+        %   map has been built, and the active atlas, followed by an item
+        %   that selects another BrainGlobe atlas.
 
-            for name = fovmanager.atlas.Atlas.available()
-                hItem = findobj(obj.hFigure, 'Tag', char("atlas:" + name));
-                if ~isempty(hItem)
-                    hItem.Checked = matlab.lang.OnOffSwitchState(name == obj.Atlas.Name);
+            hMenu = findobj(obj.hFigure, 'Tag', 'Atlas Menu');
+            delete(hMenu.Children)
+
+            bundledNames = fovmanager.atlas.Atlas.available();
+            brainGlobeNames = "brainglobe:" + fovmanager.brainglobe.listPreparedAtlases();
+            if startsWith(obj.Atlas.Name, "brainglobe:")
+                brainGlobeNames = unique([brainGlobeNames; obj.Atlas.Name]);
+            end
+
+            atlasNames = [bundledNames(:); brainGlobeNames(:)];
+            for i = 1:numel(atlasNames)
+                atlasName = atlasNames(i);
+                if startsWith(atlasName, "brainglobe:")
+                    label = "BrainGlobe: " + extractAfter(atlasName, "brainglobe:");
+                else
+                    label = fovmanager.atlas.Atlas.fromName(atlasName).DisplayName;
                 end
+                hAtlasItem = uimenu(hMenu, 'Text', char(label), 'Tag', char("atlas:" + atlasName));
+                hAtlasItem.Checked = matlab.lang.OnOffSwitchState(atlasName == obj.Atlas.Name);
+                hAtlasItem.Separator = matlab.lang.OnOffSwitchState(i == numel(bundledNames) + 1);
+                hAtlasItem.Callback = @(s, e) obj.switchAtlas(atlasName);
+            end
+
+            uimenu(hMenu, 'Text', 'Other BrainGlobe Atlas...', 'Separator', 'on', ...
+                'Callback', @(s, e) obj.selectBrainGlobeAtlas());
+        end
+
+        function selectBrainGlobeAtlas(obj)
+        %selectBrainGlobeAtlas Pick an atlas of the BrainGlobe archive and show it.
+        %   Lists the atlases of the BrainGlobe archive, or, without a
+        %   connection to it, the atlases already downloaded, and switches
+        %   to the one picked. Using an atlas the first time downloads it
+        %   and builds its map.
+
+            try
+                atlasNames = fovmanager.brainglobe.listAtlases().Name;
+            catch ME
+                if ~startsWith(ME.identifier, ["MATLAB:webservices", "fovmanager:brainglobe:NoAtlasesFound"])
+                    rethrow(ME)
+                end
+                cachedFolders = dir(fullfile(fovmanager.brainglobe.getCacheDirectory(), "*_v*"));
+                atlasNames = unique(regexprep(string({cachedFolders([cachedFolders.isdir]).name}), ...
+                    "_v[\d.]+$", ""));
+                obj.msgBox.displayMessage(['The BrainGlobe archive could not be reached. ', ...
+                    'Showing downloaded atlases.'], 3)
+            end
+            if isempty(atlasNames)
+                errordlg('No BrainGlobe atlases are available.', 'BrainGlobe Atlas')
+                return
+            end
+
+            [index, isSelected] = listdlg('PromptString', 'Select a BrainGlobe atlas:', ...
+                'SelectionMode', 'single', 'ListString', cellstr(atlasNames), ...
+                'ListSize', [300, 300], 'Name', 'BrainGlobe Atlas');
+            if ~isSelected
+                return
+            end
+
+            obj.msgBox.displayMessage(['Preparing the atlas. Downloading it ', ...
+                'the first time can take several minutes...'])
+            drawnow
+            clearMessage = onCleanup(@() obj.msgBox.clearMessage());
+            try
+                obj.switchAtlas("brainglobe:" + atlasNames(index))
+            catch ME
+                errordlg(sprintf('The atlas could not be shown: %s', ME.message), 'BrainGlobe Atlas')
             end
         end
 
@@ -796,7 +852,12 @@ classdef App < handle
                 return
             end
 
-            obj.Atlas = fovmanager.atlas.Atlas.fromName(atlasName);
+            % Load the new atlas before replacing the current one, so that an
+            % atlas that cannot be downloaded or built leaves the app as it was.
+            newAtlas = fovmanager.atlas.Atlas.fromName(atlasName);
+            newAtlas.getAxisLimits();
+
+            obj.Atlas = newAtlas;
             fovmanager.setpref(Atlas=atlasName)
 
             obj.redrawMap()

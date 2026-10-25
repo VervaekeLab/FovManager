@@ -70,6 +70,12 @@ classdef TestPreferences < matlab.unittest.TestCase
             testCase.verifyEqual(preferences.Atlas, "allen");
         end
 
+        function brainGlobeAtlasNameIsAccepted(testCase)
+            fovmanager.setpref(Atlas="brainglobe:allen_mouse_25um")
+
+            testCase.verifyEqual(fovmanager.getpref("Atlas"), "brainglobe:allen_mouse_25um");
+        end
+
         function assignedPropertyIsSaved(testCase)
             preferences = fovmanager.getpref();
             preferences.LabelHemisphere = "left";
@@ -123,7 +129,9 @@ classdef TestPreferences < matlab.unittest.TestCase
 
         function invalidValueIsRejected(testCase)
             testCase.verifyError(@() fovmanager.setpref(Atlas="nosuchatlas"), ...
-                "MATLAB:validators:mustBeMember");
+                "fovmanager:atlas:InvalidAtlasName");
+            testCase.verifyError(@() fovmanager.setpref(Atlas="brainglobe:"), ...
+                "fovmanager:atlas:InvalidAtlasName");
             testCase.verifyError(@() fovmanager.setpref(Appearance="blue"), ...
                 "MATLAB:validators:mustBeMember");
             testCase.verifyError(@() fovmanager.setpref(LabelHemisphere="up"), ...
