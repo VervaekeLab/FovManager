@@ -39,24 +39,22 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
 % % % % Functions for adding fov image
 
-        function obj = FoV(varargin)
+        function obj = FoV(hParent, record)
         % Initialize FoV
         %
         %   FoV(app, record) shows record, a fovmanager.model.FieldOfView in
         %   the inventory of the app.
         %
-        %   FoV(hAxes, S) plots the outline of the FoV that S, a struct of
-        %   FoV properties of earlier versions, describes.
-        %
-        %   FoV(S) creates a FoV object, but does not do any plotting.
+        %   FoV(hAxes, record) plots the outline of the FoV. Without an
+        %   inventory, the FoV has no sessions.
 
-            hParent = obj.initialize(varargin{:});
+            obj.initialize(hParent, record);
 
             % Plot fov edges and show image if present.
             if isa(hParent, 'fovmanager.App')
                 obj.displayObject(hParent)
 
-            elseif ~isempty(hParent)
+            else
                 obj.guiHandle = hggroup(hParent);
                 obj.plotBoundary()
             end
@@ -196,22 +194,6 @@ classdef FoV < fovmanager.mapobject.BaseObject
             end
 
             obj.updateInfo()
-        end
-
-        function fromStruct(obj, S)
-            fromStruct@fovmanager.mapobject.BaseObject(obj, S)
-
-            % Fix some unexpected name changes....
-            if isfield(S, 'fovImage')
-                obj.image = S.fovImage;
-            end
-
-            % Earlier versions showed the first session of a list saved as
-            % session IDs.
-            if isfield(S, 'listOfSessions') && iscell(S.listOfSessions) ...
-                    && ~isempty(S.listOfSessions) && isempty(obj.currentSession)
-                obj.currentSession = S.listOfSessions{1};
-            end
         end
 
         function set.boundaryColor(obj, color)
@@ -563,6 +545,10 @@ classdef FoV < fovmanager.mapobject.BaseObject
         function sessions = getSessionRecords(obj, sessionId)
         %getSessionRecords The session records of the FoV, sorted by ID, or the one with an ID
             record = obj.getRecord();
+            if isempty(obj.Inventory)
+                sessions = fovmanager.model.ImagingSession.empty(1, 0);
+                return
+            end
             sessions = obj.Inventory.getSessions(record.FovId);
             if nargin >= 2
                 sessions = sessions(getSessionIds(sessions) == string(sessionId));

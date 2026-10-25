@@ -22,17 +22,13 @@ classdef Annotation < fovmanager.mapobject.BaseObject
 
     methods
 
-        function obj = Annotation(varargin)
+        function obj = Annotation(hParent, record)
         % Initialize Annotation
         %
         %   Annotation(app, record) shows record, a
         %   fovmanager.model.Annotation in the inventory of the app.
-        %
-        %   Annotation(S) creates an Annotation object from S, a struct of
-        %   annotation properties of earlier versions or an annotation
-        %   saved as an object, without plotting.
 
-            hParent = obj.initialize(varargin{:});
+            obj.initialize(hParent, record);
 
             obj.boundaryColor = obj.color;
 

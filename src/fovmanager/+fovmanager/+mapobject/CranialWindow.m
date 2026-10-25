@@ -23,25 +23,21 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
     methods
 
-        function obj = CranialWindow(varargin)
+        function obj = CranialWindow(hParent, record)
         % Initialize Cranial Window
         %
         %   CranialWindow(app, record) shows record, a
         %   fovmanager.model.CranialWindow in the inventory of the app.
         %
-        %   CranialWindow(hAxes, S) plots the outline of the window that S,
-        %   a struct of window properties of earlier versions, describes.
-        %
-        %   CranialWindow(S) creates a CranialWindow object, but does not
-        %   do any plotting.
+        %   CranialWindow(hAxes, record) plots the outline of the window.
 
-            hParent = obj.initialize(varargin{:});
+            obj.initialize(hParent, record);
 
             % Plot window boundary and show image if present.
             if isa(hParent, 'fovmanager.App')
                 obj.displayObject(hParent)
 
-            elseif ~isempty(hParent)
+            else
                 obj.guiHandle = hggroup(hParent);
                 obj.plotBoundary()
             end
@@ -54,44 +50,6 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         function set.brainSurfaceAlphaMap(obj, value)
             record = obj.getRecord();
             record.SurfaceImageMask = value;
-        end
-
-        function propList = getNonTransientProperties(obj)
-        %getNonTransientProperties Get properties that are not transient
-        %
-        %   This implementation is different from the superclass
-        %   implementation in that it removes the fovArray property.
-        %
-        %   The fovArray should be saved, but it is treated as a special
-        %   case in this subclass' toStruct implementation, because each
-        %   fov needs to be converted to struct as well.
-
-            propList = properties(obj);
-            transientProperties = uim.utility.findProperties(obj, 'Transient');
-            propList = setdiff(propList, transientProperties);
-            propList = setdiff(propList, 'fovArray');
-        end
-
-        function S = toStruct(obj)
-            S = toStruct@fovmanager.mapobject.BaseObject(obj);
-
-            for i = 1:numel(obj)
-                S(i).fovArray = obj(i).fovArray.toStruct();
-            end
-        end
-
-        function fromStruct(obj, S)
-            fromStruct@fovmanager.mapobject.BaseObject(obj, S)
-
-            % Fix some unexpected name changes....
-            if isfield(S, 'brainSurfaceImage')
-                obj.image = S.brainSurfaceImage;
-            end
-
-            % Fix some unexpected name changes....
-            if isfield(S, 'brainSurfaceAlpha')
-                obj.brainSurfaceAlphaMap = S.brainSurfaceAlpha;
-            end
         end
 
         function displayName = getDisplayName(obj, keyword)
