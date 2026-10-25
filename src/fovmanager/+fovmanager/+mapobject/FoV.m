@@ -20,13 +20,14 @@ classdef FoV < fovmanager.mapobject.BaseObject
 % Add fovRegionMajor
 % Add fovRegionMinor
 
-    properties
+    properties (Dependent)
+        depth           % Imaging depth below the surface in um, or [] if not known
+        currentSession  % ID of the session whose image is shown
+        listOfSessions  % Struct array with the fields sessionID, nRois, depth and fovImage
+    end
 
-        depth
-        nRois
-
-        currentSession
-        listOfSessions = struct.empty; % Struct array of sessions
+    properties (Dependent, Transient)
+        nRois           % Number of ROIs of the session shown, or [] if not known
     end
 
     properties (Transient)
@@ -41,73 +42,75 @@ classdef FoV < fovmanager.mapobject.BaseObject
         function obj = FoV(varargin)
         % Initialize FoV
         %
-        %   FoV(fovmanager, centerPosition, size) creates a new FoV in the
-        %   FoV manager.
+        %   FoV(app, record) shows record, a fovmanager.model.FieldOfView in
+        %   the inventory of the app.
         %
-        %   FoV(fovmanager, S) where S is a struct of FoV properties will
-        %   recreate an already existing FoV.
+        %   FoV(hAxes, S) plots the outline of the FoV that S, a struct of
+        %   FoV properties of earlier versions, describes.
         %
         %   FoV(S) creates a FoV object, but does not do any plotting.
 
-            if isa(varargin{1}, 'fovmanager.App')
-                fmHandle = varargin{1};
-                varargin = varargin(2:end);
-            elseif isa(varargin{1}, 'matlab.graphics.axis.Axes')
-                hAx = varargin{1};
-                varargin = varargin(2:end);
-            end
-
-            if isa(varargin{1}, 'struct')
-                obj.fromStruct(varargin{1})
-                varargin = varargin(2:end);
-            else
-                % Assume 1st argument is a position vector
-                validateattributes(varargin{1}, {'numeric'}, {'numel', 2})
-                centerPosition = varargin{1};
-
-                % Assume 2nd argument is a size
-                validateattributes(varargin{2}, {'numeric'}, {'nonzero'})
-                fovSize = varargin{2};
-                if numel(fovSize) == 1
-                    fovSize = repmat(fovSize,1,2);
-                end
-
-                obj.center = centerPosition;
-                obj.shape = 'square';
-
-                % Set edge coordinates, starting upper left and ccw (x,y).
-                obj.edge = [ [-1;-1;1;1] * fovSize(1)/2,  ...
-                             [1;-1;-1;1] * fovSize(2)/2 ] + obj.center;
-                varargin = varargin(3:end);
-            end
-
-            % Set orientation if given as optional input.
-            if ~isempty(varargin)
-                if contains('orientation', varargin(1:2:end))
-                    vInd = find(contains(varargin(1:2:end), 'orientation'));
-                    obj.orientation = varargin{(vInd-1)*2+2};
-                end
-            end
-
-            % % % % Temp during transition where list of session is changed
-            % from sessionID to struct
-            if ~isempty(obj.listOfSessions) && ~isa(obj.listOfSessions, 'struct')
-                S = struct;
-                for i = 1:numel(obj.listOfSessions)
-                    S(i).sessionID = obj.listOfSessions{i};
-                end
-                obj.listOfSessions = S;
-                obj.currentSession = obj.listOfSessions(1).sessionID;
-            end
+            hParent = obj.initialize(varargin{:});
 
             % Plot fov edges and show image if present.
-            if exist('fmHandle', 'var')
-                obj.displayObject(fmHandle)
+            if isa(hParent, 'fovmanager.App')
+                obj.displayObject(hParent)
 
-            elseif exist('hAx', 'var')
-                obj.guiHandle = hggroup(hAx);
+            elseif ~isempty(hParent)
+                obj.guiHandle = hggroup(hParent);
                 obj.plotBoundary()
             end
+        end
+
+        function value = get.depth(obj)
+            value = emptyIfNaN(obj.getRecord().DepthUm);
+        end
+
+        function set.depth(obj, value)
+            record = obj.getRecord();
+            record.DepthUm = meanOrNaN(value);
+        end
+
+        function value = get.currentSession(obj)
+            value = char(obj.getRecord().DisplayedSessionId);
+        end
+
+        function set.currentSession(obj, value)
+            record = obj.getRecord();
+            record.DisplayedSessionId = string(value);
+        end
+
+        function value = get.nRois(obj)
+            value = [];
+            session = obj.getSessionRecords(obj.currentSession);
+            if isscalar(session)
+                value = emptyIfNaN(session.RoiCount);
+            end
+        end
+
+        function value = get.listOfSessions(obj)
+            sessions = obj.getSessionRecords();
+            value = struct('sessionID', {}, 'nRois', {}, 'depth', {}, 'fovImage', {});
+            for i = 1:numel(sessions)
+                value(i) = struct('sessionID', char(sessions(i).SessionId), ...
+                    'nRois', emptyIfNaN(sessions(i).RoiCount), ...
+                    'depth', emptyIfNaN(sessions(i).DepthUm), ...
+                    'fovImage', sessions(i).Image);
+            end
+        end
+
+        function set.listOfSessions(obj, sessionList)
+            % Replaces the sessions. Earlier versions saved the list as a
+            % cell array of session IDs.
+            if iscell(sessionList)
+                sessionList = struct('sessionID', reshape(sessionList, 1, []));
+            end
+
+            sessions = obj.getSessionRecords();
+            for i = 1:numel(sessions)
+                obj.Inventory.remove(sessions(i))
+            end
+            obj.addSessionRecords(sessionList)
         end
 
         function displayName = getDisplayName(obj, keyword) %#ok<MANU>
@@ -202,6 +205,13 @@ classdef FoV < fovmanager.mapobject.BaseObject
             if isfield(S, 'fovImage')
                 obj.image = S.fovImage;
             end
+
+            % Earlier versions showed the first session of a list saved as
+            % session IDs.
+            if isfield(S, 'listOfSessions') && iscell(S.listOfSessions) ...
+                    && ~isempty(S.listOfSessions) && isempty(obj.currentSession)
+                obj.currentSession = S.listOfSessions{1};
+            end
         end
 
         function set.boundaryColor(obj, color)
@@ -224,20 +234,19 @@ classdef FoV < fovmanager.mapobject.BaseObject
 % % % % Methods for adding sessions to FoV
 
         function addSessionObject(obj, sessionObjects)
-            % Todo: merge with addSessions Method
+        %addSessionObject Add sessions, given as structs, to the FoV
+        %
+        %   addSessionObject(obj, sessionObjects) adds a session record to
+        %   the inventory for each element of sessionObjects, a struct
+        %   array with the field sessionID and optionally the fields
+        %   nRois, depth and fovImage. A session the FoV has is skipped.
 
-            if isempty(obj.listOfSessions); obj.listOfSessions = []; end
-
-            obj.listOfSessions = cat(2, obj.listOfSessions, sessionObjects);
+            obj.addSessionRecords(sessionObjects)
 
             mh = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Show Rois');
             if ~isempty(mh)
                 mh.Enable = 'on';
             end
-
-            % Sort entries
-            [~, indSorted] = sort({obj.listOfSessions.sessionID});
-            obj.listOfSessions = obj.listOfSessions(indSorted);
 
             % Update menu...
             obj.updateSessionContextSubmenu()
@@ -252,14 +261,14 @@ classdef FoV < fovmanager.mapobject.BaseObject
                 sessionIDs = fovmanager.utility.parseSessionIds(answer{1});
             end
 
-            currentSessionIDs = {obj.listOfSessions.sessionID};
             setup = fovmanager.setup.Configuration.current();
+            sessionObjects = struct('sessionID', {}, 'nRois', {}, 'depth', {}, 'fovImage', {});
 
             % Add sessionID, fovImage, roiArray and depth to session struct
             for i = 1:numel(sessionIDs)
 
                 % Skip session if it is already in the list
-                if contains(sessionIDs{i}, currentSessionIDs)
+                if obj.containsSession(sessionIDs{i})
                     continue
                 end
 
@@ -269,26 +278,13 @@ classdef FoV < fovmanager.mapobject.BaseObject
                     continue;
                 end
 
-                n = numel(obj.listOfSessions)+1;
-                obj.listOfSessions(n).sessionID = sessionIDs{i};
-
                 data = fovmanager.fileio.getdata(sessionIDs{i}, {'roiArray', 'fovDepth', 'fovImage'});
-                obj.listOfSessions(n).nRois = numel(data.roiArray);
-                obj.listOfSessions(n).depth = data.fovDepth;
-                obj.listOfSessions(n).fovImage = data.fovImage;
+                sessionObjects(end+1) = struct('sessionID', sessionIDs{i}, ...
+                    'nRois', numel(data.roiArray), 'depth', data.fovDepth, ...
+                    'fovImage', data.fovImage); %#ok<AGROW>
             end
 
-            mh = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Show Rois');
-            if ~isempty(mh)
-                mh.Enable = 'on';
-            end
-
-            % Sort entries
-            [~, indSorted] = sort({obj.listOfSessions.sessionID});
-            obj.listOfSessions = obj.listOfSessions(indSorted);
-
-            % Update menu...
-            obj.updateSessionContextSubmenu()
+            obj.addSessionObject(sessionObjects)
         end
 
         function removeSession(obj, sessionIDs)
@@ -303,39 +299,33 @@ classdef FoV < fovmanager.mapobject.BaseObject
                                     'Name', 'Select Sessions');
 
                 if isempty(IND); return; end
-%                 sessionIDs = currentSessionIDs(IND);
-            else
-                IND = contains({obj.listOfSessions.sessionID}, sessionIDs);
+                sessionIDs = currentSessionIDs(IND);
             end
 
-            obj.listOfSessions(IND) = [];
+            sessions = obj.getSessionRecords();
+            sessions = sessions(ismember(getSessionIds(sessions), string(sessionIDs)));
+            for i = 1:numel(sessions)
+                obj.Inventory.remove(sessions(i))
+            end
 
             % Update menu...
             obj.updateSessionContextSubmenu()
         end
 
         function tf = containsSession(obj, sessionID)
-
-            if isa(sessionID, 'char')
-                sessionID = {sessionID};
-            end
-
-            tf = false(size(sessionID));
-            if isempty(obj.listOfSessions); return; end
-
-            for i = 1:numel(sessionID)
-                tf(i) = contains(sessionID(i), {obj.listOfSessions.sessionID});
-            end
+            sessions = obj.getSessionRecords();
+            tf = ismember(string(sessionID), getSessionIds(sessions));
         end
 
         function changeSession(obj, sessionID)
 
-            sInd = find(contains({obj.listOfSessions.sessionID}, sessionID));
+            sInd = find(strcmp({obj.listOfSessions.sessionID}, sessionID));
 
             currentSessionStruct = obj.listOfSessions(sInd);
 
-            obj.nRois = currentSessionStruct.nRois;
-            obj.image = currentSessionStruct.fovImage;
+            % The FoV shows the image of the session, so it keeps none of
+            % its own.
+            obj.image = [];
             obj.depth = currentSessionStruct.depth;
             obj.currentSession = currentSessionStruct.sessionID;
 
@@ -412,7 +402,7 @@ classdef FoV < fovmanager.mapobject.BaseObject
             % clean...
 
             if nargin < 2
-                sInd = find(contains({obj.listOfSessions.sessionID}, obj.currentSession));
+                sInd = find(strcmp({obj.listOfSessions.sessionID}, obj.currentSession));
             end
 
             if nargin < 3
@@ -553,6 +543,45 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
     methods (Access = protected)
 
+        function [record, inventory] = createStandaloneRecord(~)
+            inventory = fovmanager.mapobject.BaseObject.createStandaloneInventory();
+            window = inventory.add(fovmanager.model.CranialWindow("standalone"));
+            record = inventory.add(fovmanager.model.FieldOfView(window.WindowId));
+        end
+
+        function value = readImage(obj)
+            % The image of the FoV, or of the session it shows.
+            obj.getRecord();
+            value = obj.Inventory.getFovImage(obj.Record);
+        end
+
+        function sessions = getSessionRecords(obj, sessionId)
+        %getSessionRecords The session records of the FoV, sorted by ID, or the one with an ID
+            record = obj.getRecord();
+            sessions = obj.Inventory.getSessions(record.FovId);
+            if nargin >= 2
+                sessions = sessions(getSessionIds(sessions) == string(sessionId));
+            else
+                [~, sortOrder] = sort(getSessionIds(sessions));
+                sessions = sessions(sortOrder);
+            end
+        end
+
+        function addSessionRecords(obj, sessionList)
+        %addSessionRecords Add a session record for each element of a struct array
+            record = obj.getRecord();
+            for i = 1:numel(sessionList)
+                session = sessionList(i);
+                if obj.containsSession(session.sessionID)
+                    continue
+                end
+                obj.Inventory.add(fovmanager.model.ImagingSession(string(session.sessionID), ...
+                    record.FovId, DepthUm=meanOrNaN(getFieldValue(session, 'depth')), ...
+                    RoiCount=meanOrNaN(getFieldValue(session, 'nRois')), ...
+                    Image=getFieldValue(session, 'fovImage')));
+            end
+        end
+
         % % % % Plot Functions
 
         function [xCoords, yCoords] = getBoundaryCoords(obj)
@@ -627,5 +656,37 @@ classdef FoV < fovmanager.mapobject.BaseObject
                 fovSize = setup.FovSizeAtZoomOne / zoomFactor;
             end
         end
+    end
+end
+
+function value = emptyIfNaN(value)
+% emptyIfNaN - [] for NaN, as the struct of earlier versions held a missing number
+    if isnan(value)
+        value = [];
+    end
+end
+
+function value = meanOrNaN(value)
+% meanOrNaN - A number, the mean of several, or NaN for none
+    if isempty(value)
+        value = NaN;
+    else
+        value = mean(double(value(:)), 'omitnan');
+    end
+end
+
+function sessionIds = getSessionIds(sessions)
+% getSessionIds - The IDs of session records, as a string row
+    sessionIds = strings(1, 0);
+    if ~isempty(sessions)
+        sessionIds = reshape([sessions.SessionId], 1, []);
+    end
+end
+
+function value = getFieldValue(S, fieldName)
+% getFieldValue - The value of a field of a struct, or [] if it has none
+    value = [];
+    if isfield(S, fieldName)
+        value = S.(fieldName);
     end
 end

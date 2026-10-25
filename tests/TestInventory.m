@@ -169,6 +169,32 @@ classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestInventory < mat
                 "fovmanager:Inventory:NotInInventory");
         end
 
+        function renamingASubjectRenamesTheRecordsFiledUnderIt(testCase)
+            [inventory, records] = TestInventory.createExampleInventory();
+
+            inventory.renameSubject("1234", "5678");
+
+            testCase.verifyEqual(records.subject.SubjectId, "5678");
+            testCase.verifyEqual(inventory.getWindows("5678"), records.window);
+            testCase.verifyEqual(inventory.getInjections("5678"), records.injection);
+            testCase.verifyEqual(inventory.getAnnotations("5678"), records.annotation);
+            testCase.verifyEmpty(inventory.getWindows("1234"));
+            testCase.verifyEqual(height(inventory.sessionTable()), 2);
+            testCase.verifyEqual(unique(inventory.sessionTable().SubjectId), "5678");
+        end
+
+        function renamingToATakenIdIsRejected(testCase)
+            [inventory, records] = TestInventory.createExampleInventory();
+            inventory.add(fovmanager.model.Subject("5678"));
+
+            testCase.verifyError(@() inventory.renameSubject("1234", "5678"), ...
+                "fovmanager:Inventory:DuplicateId");
+            testCase.verifyEqual(records.subject.SubjectId, "1234");
+            testCase.verifyEqual(records.window.SubjectId, "1234");
+            testCase.verifyError(@() inventory.renameSubject("9999", "1"), ...
+                "fovmanager:Inventory:NotInInventory");
+        end
+
         function addingARecordNotifiesListeners(testCase)
             inventory = fovmanager.Inventory();
             addedRecords = {};
