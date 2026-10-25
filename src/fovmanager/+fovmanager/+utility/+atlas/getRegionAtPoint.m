@@ -4,8 +4,8 @@ function [regionInd, regionName] = getRegionAtPoint(pointCoords)
     persistent S atlasChoice
 
     % Load file with region index map
-    if isempty(S) || ~isequal(getpref('fovmanager', 'atlasChoice'), atlasChoice)
-        atlasChoice = getpref('fovmanager', 'atlasChoice');
+    if isempty(S) || ~isequal(fovmanager.getpref("Atlas"), atlasChoice)
+        atlasChoice = fovmanager.getpref("Atlas");
         S = fovmanager.fileio.loadRegionIndexMap(atlasChoice);
     end
 

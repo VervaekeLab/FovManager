@@ -3,9 +3,10 @@ classdef TestAtlas < matlab.unittest.TestCase
 
     methods (TestClassSetup)
         function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
+            testFolder = fileparts(mfilename("fullpath"));
+            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
         end
     end
 
@@ -111,24 +112,14 @@ classdef TestAtlas < matlab.unittest.TestCase
             testCase.verifyEqual(id, 0);
         end
 
-        function currentFollowsAtlasChoicePreference(testCase)
-            originalChoice = '';
-            if ispref("fovmanager", "atlasChoice")
-                originalChoice = getpref("fovmanager", "atlasChoice");
-            end
-            testCase.addTeardown(@() restoreChoice(originalChoice));
+        function currentFollowsAtlasPreference(testCase)
+            testCase.applyFixture(fixtures.PreferencesFixture());
 
-            setpref("fovmanager", "atlasChoice", "allen")
+            fovmanager.setpref(Atlas="allen")
             testCase.verifyEqual(fovmanager.atlas.Atlas.current().Name, "allen");
 
-            setpref("fovmanager", "atlasChoice", "paxinos")
+            fovmanager.setpref(Atlas="paxinos")
             testCase.verifyEqual(fovmanager.atlas.Atlas.current().Name, "paxinos");
-
-            function restoreChoice(choice)
-                if ~isempty(choice)
-                    setpref("fovmanager", "atlasChoice", choice)
-                end
-            end
         end
 
         function paxinosReportsNoDepthVolume(testCase)

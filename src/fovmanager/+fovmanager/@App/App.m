@@ -1,8 +1,6 @@
 classdef App < handle
 
     properties (Constant, Hidden = true)
-        DEFAULT_SETTINGS = fovmanager.App.getDefaultSettings()
-        USE_DEFAULT_SETTINGS = false;
         ICONS = uim.style.IconSet(fovmanager.App.getIconPath)
 
         PLOTCOLORS = struct('EdgeColor', ones(1,3)*0.2, ...
@@ -27,8 +25,6 @@ classdef App < handle
     end
 
     properties (Access = private)
-
-        settings struct = fovmanager.App.getDefaultSettings()
 
         initialized = false
         isSaved = true
@@ -85,15 +81,14 @@ classdef App < handle
 %                 clear obj; return
 %             end
 
-            obj.setDefaultPreferences()
-            obj.loadSettings()
+            fovmanager.internal.importLegacyPreferences();
 
             % Resolve and remember the selected atlas.
             atlasChoice = options.Atlas;
             if atlasChoice == ""
-                atlasChoice = string(getpref('fovmanager', 'atlasChoice', 'paxinos'));
+                atlasChoice = fovmanager.getpref("Atlas");
             end
-            setpref('fovmanager', 'atlasChoice', char(atlasChoice))
+            fovmanager.setpref(Atlas=atlasChoice)
             obj.Atlas = fovmanager.atlas.Atlas.fromName(atlasChoice);
 
             if mode == 1
@@ -151,10 +146,7 @@ classdef App < handle
                     end
                 end
 
-                % Save settings
-                obj.saveSettings()
-
-                setpref('fovmanager', 'figureLocation', obj.hFigure.Position(1:2));
+                obj.setAppState("FigureLocation", obj.hFigure.Position(1:2))
             end
 
             % Delete map objects to get rid of listeners before deleting obj.
@@ -174,17 +166,17 @@ classdef App < handle
 
         function onSettingsChanged(obj, fieldname, value)
            switch fieldname
-                case 'showGrayscaleImages'
+                case 'ShowGrayscaleImages'
                     for i = 1:numel(obj.fovDatabase)
                         for j = 1:numel(obj.fovDatabase(i).Windows)
                             obj.fovDatabase(i).Windows(j).setGrayscaleImage(value)
                         end
                     end
 
-                case 'showInjections'
+                case 'ShowInjections'
                     obj.changeSelectedMouse() % Refresh current mouse
 
-                case 'hemisphereToLabel'
+                case 'LabelHemisphere'
                     if ~isempty(obj.hMapLabels)
 
                         txtPos = cat(1, obj.hMapLabels.Position);
@@ -210,7 +202,7 @@ classdef App < handle
                     src.Icon = obj.ICONS.minimize;
                     src.Tooltip = 'Restore Figure';
                     screenSize = get(0, 'ScreenSize');
-                    setpref('fovmanager', 'figureLocation', obj.hFigure.Position(1:2));
+                    obj.setAppState("FigureLocation", obj.hFigure.Position(1:2))
 
                     height = screenSize(4)-80;
                     width = height .* obj.hFigure.Position(3)./obj.hFigure.Position(4);
@@ -224,7 +216,7 @@ classdef App < handle
                     src.Icon = obj.ICONS.maximize2;
                     src.Tooltip = 'Maximize Figure';
 
-                    figureLocation = getpref('fovmanager', 'figureLocation');
+                    figureLocation = obj.getAppState("FigureLocation");
                     figurePosition = [figureLocation, obj.figureSizeSmall];
                     obj.hFigure.Position = figurePosition;
                     obj.Toolbar.Spacing = 7;
@@ -241,9 +233,9 @@ classdef App < handle
         function setAppearance(obj, newAppearance)
 
             if nargin < 2
-                newAppearance = getpref('fovmanager', 'appearance');
+                newAppearance = fovmanager.getpref("Appearance");
             else
-                setpref('fovmanager', 'appearance', newAppearance);
+                fovmanager.setpref(Appearance=newAppearance)
             end
 
             S = obj.getAppearance(newAppearance);
@@ -280,48 +272,9 @@ classdef App < handle
             end
         end
 
-        function setDefaultPreferences(obj)
-        %setDefaultPreferences Set default preferences on first time startup
-
-            defaults = struct( ...
-                'figureLocation', [200, 100], ...
-                'appearance', 'light', ...
-                'atlasChoice', 'paxinos', ...
-                'recentFiles', {repmat({''}, 9, 1)});
-            defaultNames = fieldnames(defaults);
-
-            for i = 1:numel(defaultNames)
-                name = defaultNames{i};
-                if ~ispref('fovmanager', name)
-                    setpref('fovmanager', name, defaults.(name))
-                end
-            end
-
-            if ~ispref('fovmanager', 'settings')
-                setpref('fovmanager', 'settings', fovmanager.App.getDefaultSettings())
-            end
-        end
-
-        function loadSettings(obj)
-            defaults = fovmanager.App.getDefaultSettings();
-            savedSettings = getpref('fovmanager', 'settings');
-            settingNames = fieldnames(defaults);
-
-            for i = 1:numel(settingNames)
-                name = settingNames{i};
-                if isfield(savedSettings, name)
-                    defaults.(name) = savedSettings.(name);
-                end
-            end
-
-            obj.settings = defaults;
-        end
-
-        function saveSettings(obj)
-            setpref('fovmanager', 'settings', obj.settings)
-        end
-
         function editSettings(obj)
+            preferences = fovmanager.getpref();
+
             prompts = [ ...
                 "Show grayscale images (0 or 1)"
                 "Show injections (0 or 1)"
@@ -329,10 +282,10 @@ classdef App < handle
                 "Ask before delete (0 or 1)"
             ];
             defaultAnswers = { ...
-                num2str(obj.settings.showGrayscaleImages)
-                num2str(obj.settings.showInjections)
-                obj.settings.hemisphereToLabel
-                num2str(obj.settings.askBeforeDelete)
+                num2str(preferences.ShowGrayscaleImages)
+                num2str(preferences.ShowInjections)
+                char(preferences.LabelHemisphere)
+                num2str(preferences.AskBeforeDelete)
             };
             answers = inputdlg(prompts, "FovManager Settings", 1, defaultAnswers);
 
@@ -340,18 +293,19 @@ classdef App < handle
                 return
             end
 
-            previousSettings = obj.settings;
-            obj.settings.showGrayscaleImages = logical(str2double(answers{1}));
-            obj.settings.showInjections = logical(str2double(answers{2}));
-            obj.settings.hemisphereToLabel = validatestring(answers{3}, {'left', 'right'});
-            obj.settings.askBeforeDelete = logical(str2double(answers{4}));
-            obj.saveSettings()
+            newValues = struct( ...
+                'ShowGrayscaleImages', logical(str2double(answers{1})), ...
+                'ShowInjections', logical(str2double(answers{2})), ...
+                'LabelHemisphere', validatestring(answers{3}, {'left', 'right'}), ...
+                'AskBeforeDelete', logical(str2double(answers{4})));
 
-            settingNames = fieldnames(obj.settings);
-            for i = 1:numel(settingNames)
-                name = settingNames{i};
-                if ~isequal(previousSettings.(name), obj.settings.(name))
-                    obj.onSettingsChanged(name, obj.settings.(name))
+            preferenceNames = fieldnames(newValues);
+            for i = 1:numel(preferenceNames)
+                name = preferenceNames{i};
+                previousValue = preferences.(name);
+                preferences.(name) = newValues.(name);
+                if ~isequal(previousValue, preferences.(name))
+                    obj.onSettingsChanged(name, preferences.(name))
                 end
             end
         end
@@ -434,8 +388,8 @@ classdef App < handle
 
         function createFigure(obj)
 
-            % Get position from preferences
-            figureLocation = getpref('fovmanager', 'figureLocation');
+            % Get position from the last session
+            figureLocation = obj.getAppState("FigureLocation");
             figurePosition = [figureLocation, obj.figureSizeSmall];
 
             obj.hFigure = figure('Visible', 'off');
@@ -563,7 +517,7 @@ classdef App < handle
                 delete(hMenu.Children)
             end
 
-            recentFiles = getpref('fovmanager', 'recentFiles');
+            recentFiles = cellstr(obj.getAppState("RecentInventoryFiles"));
             for i = 1:numel(recentFiles)
 
                 filePath = recentFiles{i};
@@ -843,18 +797,19 @@ classdef App < handle
             end
 
             obj.Atlas = fovmanager.atlas.Atlas.fromName(atlasName);
-            setpref('fovmanager', 'atlasChoice', char(atlasName))
+            fovmanager.setpref(Atlas=atlasName)
 
             obj.redrawMap()
             obj.updateAtlasMenu()
         end
 
         function S = getFovOrientation(obj)
-            % Translate fieldnames from settings file to fieldnames for
-            % orientation property in FoV class definition.
-            S.isMirroredX = obj.settings.fovOrientation.flipHorizontal;
-            S.isMirroredY = obj.settings.fovOrientation.flipVertical;
-            S.theta = obj.settings.fovOrientation.rotationAngle;
+            % Translate the image orientation of the setup to fieldnames
+            % for orientation property in FoV class definition.
+            setup = fovmanager.setup.Configuration.current();
+            S.isMirroredX = setup.ImageFlipHorizontal;
+            S.isMirroredY = setup.ImageFlipVertical;
+            S.theta = setup.ImageRotationAngle;
         end
 
         function createAnnotationAxes(obj)
@@ -1014,23 +969,26 @@ classdef App < handle
                 forceSave = false;
             end
 
+            preferences = fovmanager.getpref();
+            defaultFilePath = char(preferences.DefaultInventoryFile);
+
             % Determine which path is starting point
             if isempty(obj.currentFile)
-                initPath = obj.settings.defaultFilePath;
+                initPath = defaultFilePath;
             else
                 initPath = obj.currentFile;
             end
 
             % Determine if default path should be used for saving
             if isempty(savePath)
-                if obj.settings.useDefaultPath && ~isempty(obj.currentFile)
-                    if strcmp(obj.settings.defaultFilePath, obj.currentFile)
-                        savePath = obj.settings.defaultFilePath;
+                if preferences.UseDefaultInventoryFile && ~isempty(obj.currentFile)
+                    if strcmp(defaultFilePath, obj.currentFile)
+                        savePath = defaultFilePath;
                     else
                         answer = questdlg('It seems like you are trying to overwrite the default fov database file with another file. Is this what you want to do?');
                         switch lower(answer)
                             case 'yes'
-                                savePath = obj.settings.defaultFilePath;
+                                savePath = defaultFilePath;
                             otherwise
                                 % Continue to next if block
                         end
@@ -1095,17 +1053,19 @@ classdef App < handle
                 end
             end
 
-            % Get file to load, from settings or user input
+            % Get file to load, from preferences or user input
+            preferences = fovmanager.getpref();
+            defaultFilePath = char(preferences.DefaultInventoryFile);
             if isempty(obj.currentFile)
-                initPath = obj.settings.defaultFilePath;
+                initPath = defaultFilePath;
             else
                 initPath = obj.currentFile;
             end
 
             if nargin < 2 || isempty(loadPath)
 
-                if obj.settings.useDefaultPath
-                    loadPath = obj.settings.defaultFilePath;
+                if preferences.UseDefaultInventoryFile
+                    loadPath = defaultFilePath;
                 else
                     obj.msgBox.displayMessage('Pick a file with a FoV Inventory...')
                     pause(0.7)
@@ -1204,7 +1164,7 @@ classdef App < handle
             % 1 to 9.
             maxNumRecentFiles = 9;
 
-            recentFiles = getpref('fovmanager', 'recentFiles');
+            recentFiles = cellstr(obj.getAppState("RecentInventoryFiles"));
             recentFiles = recentFiles(~strcmp(recentFiles, newPath));
 
             if strcmp(action, 'add')
@@ -1213,7 +1173,7 @@ classdef App < handle
                 recentFiles = recentFiles(1:min(end, maxNumRecentFiles));
             end
 
-            setpref('fovmanager', 'recentFiles', recentFiles);
+            obj.setAppState("RecentInventoryFiles", string(recentFiles))
 
             obj.setSubMenuRecentFiles()
         end
@@ -1482,7 +1442,7 @@ classdef App < handle
                     end
 
                 case 'backspace'
-                    if obj.settings.askBeforeDelete
+                    if fovmanager.getpref("AskBeforeDelete")
                         obj.selectedObject.requestdelete()
                     else
                         obj.selectedObject.delete()
@@ -1706,7 +1666,7 @@ classdef App < handle
                 hObject(i).guiHandle.ButtonDownFcn = {@obj.selectObject, hObject(i)};
 
                 if isa(hObject(i), 'fovmanager.mapobject.CranialWindow') && ...
-                        obj.settings.showGrayscaleImages
+                        fovmanager.getpref("ShowGrayscaleImages")
                     hObject(i).setGrayscaleImage(true)
                 end
 
@@ -2463,7 +2423,7 @@ classdef App < handle
                 if ~isempty(obj.fovDatabase(i).Injections)
                     tmpH = [obj.fovDatabase(i).Injections(:).guiHandle];
 
-                    if i == currentMouseInd && obj.settings.showInjections
+                    if i == currentMouseInd && fovmanager.getpref("ShowInjections")
                         set(tmpH, 'Visible', 'on')
                         set(tmpH, 'HandleVisibility', 'on')
                     else
@@ -2475,7 +2435,7 @@ classdef App < handle
                 if isfield(obj.fovDatabase(i), 'Annotations') && ~isempty(obj.fovDatabase(i).Annotations)
                     tmpH = [obj.fovDatabase(i).Annotations(:).guiHandle];
 
-                    if i == currentMouseInd % && obj.settings.showAnnotations
+                    if i == currentMouseInd
                         set(tmpH, 'Visible', 'on')
                         set(tmpH, 'HandleVisibility', 'on')
                     else
@@ -2635,7 +2595,7 @@ classdef App < handle
                     if isempty(obj.hMapLabels)
                         obj.msgBox.displayMessage('Just a second...')
 
-                        leftOrRight = obj.settings.hemisphereToLabel();
+                        leftOrRight = char(fovmanager.getpref("LabelHemisphere"));
                         obj.hMapLabels = fovmanager.utility.atlas.showBrainMapLabels(obj.hAxes, leftOrRight);
 
                         obj.msgBox.clearMessage()
@@ -2657,7 +2617,7 @@ classdef App < handle
 
             obj.resetBackground()
 
-            if ~obj.settings.opaqueBackground; return; end
+            if ~fovmanager.getpref("OpaqueBackground"); return; end
 
             mInd = obj.getCurrentMouseSelection(); %NB: First element of lb is none
             if mInd == 0; return; end
@@ -2687,6 +2647,17 @@ classdef App < handle
             delete(obj.fovDatabase(mouseIndex).Injections)
             delete(obj.fovDatabase(mouseIndex).Annotations)
         end
+
+        function value = getAppState(~, settingName)
+        %getAppState Value of a hidden setting the app keeps between sessions
+            value = fovmanager.utility.Preferences.getSetting(settingName).ActiveValue;
+        end
+
+        function setAppState(~, settingName, value)
+        %setAppState Save a hidden setting the app keeps between sessions
+            setting = fovmanager.utility.Preferences.getSetting(settingName);
+            setting.PersonalValue = value;
+        end
     end
 
     methods (Static)
@@ -2713,26 +2684,10 @@ classdef App < handle
             pathStr = fovmanager.localpath('toolbar_icons');
         end
 
-        function S = getSettings()
-            S = fovmanager.App.getDefaultSettings();
-
-            if ispref('fovmanager', 'settings')
-                savedSettings = getpref('fovmanager', 'settings');
-                settingNames = fieldnames(S);
-
-                for i = 1:numel(settingNames)
-                    name = settingNames{i};
-                    if isfield(savedSettings, name)
-                        S.(name) = savedSettings.(name);
-                    end
-                end
-            end
-        end
-
         function S = getAppearance(appearanceName)
 
             if nargin < 1
-                appearanceName = getpref('fovmanager', 'appearance');
+                appearanceName = fovmanager.getpref("Appearance");
             end
 
             lightMode = struct();
@@ -2768,20 +2723,16 @@ classdef App < handle
                 pathStr (1,1) string
             end
 
-            settings = fovmanager.App.getSettings();
-            settings.defaultFilePath = pathStr;
-            setpref('fovmanager', 'settings', settings)
+            fovmanager.setpref(DefaultInventoryFile=pathStr)
         end
 
         % % % Methods to get things out of the default database
 
         function Db = getDefaultDatabase()
-            S = fovmanager.App.getSettings();
-            if ~isempty(S)
-                if ~isempty(S.defaultFilePath) && isfile(S.defaultFilePath)
-                    S2 = load(S.defaultFilePath);
-                    Db = S2.fovDb;
-                end
+            defaultFilePath = fovmanager.getpref("DefaultInventoryFile");
+            if defaultFilePath ~= "" && isfile(defaultFilePath)
+                S2 = load(defaultFilePath);
+                Db = S2.fovDb;
             end
         end
 
@@ -3236,9 +3187,5 @@ classdef App < handle
             ax.XLim = origXLim + uim.utility.range(origXLim) .* [-0.01, 0.01];
             ax.YLim = origYLim + uim.utility.range(origYLim) .* [-0.01, 0.01];
         end
-    end
-
-    methods (Static)
-        S = getDefaultSettings()
     end
 end
