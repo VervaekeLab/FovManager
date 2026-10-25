@@ -104,7 +104,7 @@ methods
 
     function createContextMenu(obj, fmHandle)
 
-        m = uicontextmenu;
+        m = uicontextmenu(fmHandle.hFigure);
 
         mitem = uimenu(m, 'Text', 'Set Color');
 

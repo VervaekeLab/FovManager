@@ -58,7 +58,7 @@ classdef Annotation < fovmanager.mapobject.BaseObject
 
         function createContextMenu(obj, fmHandle)
 
-            m = uicontextmenu;
+            m = uicontextmenu(fmHandle.hFigure);
 
             if ~isempty(obj.image)
                 mitem = uimenu(m, 'Text', 'Replace Image...');
