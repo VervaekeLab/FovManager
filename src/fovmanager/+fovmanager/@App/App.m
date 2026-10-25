@@ -39,8 +39,7 @@ classdef App < handle
         DataCursorToggledListener
 
         % Temp handles...
-        mouseListbox
-        mouseDropdownMenu
+        subjectDropdownMenu
 
         textCoords
         mapCoordinatesMode = 'none'
@@ -175,7 +174,7 @@ classdef App < handle
                     end
 
                 case 'ShowInjections'
-                    obj.changeSelectedMouse() % Refresh current mouse
+                    obj.changeSelectedSubject() % Refresh current subject
 
                 case 'LabelHemisphere'
                     if ~isempty(obj.hMapLabels)
@@ -227,7 +226,7 @@ classdef App < handle
             obj.hAnnotationAxes.XLim = [1, obj.hAnnotationAxes.Position(3)];
             obj.hAnnotationAxes.YLim = [1, obj.hAnnotationAxes.Position(4)];
 
-            obj.setMouseSelectorPosition()
+            obj.setSubjectSelectorPosition()
             obj.msgBox.resetAxesPosition()
         end
 
@@ -425,21 +424,21 @@ classdef App < handle
             mSubItem(6).Accelerator = char(8);
 
             mItem(5) = uimenu(obj.hFigure, 'Text', 'Inventory');
-            mSubItem(1) = uimenu(mItem(5), 'Text', 'Add New Mouse');
-            mSubItem(1).Callback = @obj.addMouse;
+            mSubItem(1) = uimenu(mItem(5), 'Text', 'Add New Subject');
+            mSubItem(1).Callback = @obj.addSubject;
             mSubItem(1).Accelerator = 'n';
-            mSubItem(2) = uimenu(mItem(5), 'Text', 'Edit Mouse Id');
-            mSubItem(2).Callback = @obj.renameMouse;
-            mSubItem(3) = uimenu(mItem(5), 'Text', 'Edit Headbar Label');
-            mSubItem(3).Callback = @obj.renameMouse;
-            mSubItem(4) = uimenu(mItem(5), 'Text', 'Delete Mouse Entry', 'Separator', 'on');
-            mSubItem(4).Callback = @obj.deleteMouse;
-            mSubItem(5) = uimenu(mItem(5), 'Text', 'Sort Mice by Name', 'Separator', 'on', 'Enable', 'off');
+            mSubItem(2) = uimenu(mItem(5), 'Text', 'Edit Subject ID');
+            mSubItem(2).Callback = @obj.editSubject;
+            mSubItem(3) = uimenu(mItem(5), 'Text', 'Edit Label');
+            mSubItem(3).Callback = @obj.editSubject;
+            mSubItem(4) = uimenu(mItem(5), 'Text', 'Delete Subject', 'Separator', 'on');
+            mSubItem(4).Callback = @obj.deleteSubject;
+            mSubItem(5) = uimenu(mItem(5), 'Text', 'Sort Subjects by ID', 'Separator', 'on', 'Enable', 'off');
             mSubItem(5).Callback = [];
 
             mItem(6) = uimenu(obj.hFigure, 'Text', 'Map Objects');
             mSubItem(1) = uimenu(mItem(6), 'Text', 'Add Cranial Window');
-            mSubItem(1).Callback = @(src, event) obj.addObjectToMouse('window');
+            mSubItem(1).Callback = @(src, event) obj.addObjectToSubject('window');
             mSubItem(1).Accelerator = 'w';
             mSubItem(2) = uimenu(mItem(6), 'Text', 'Set Cranial Window Position', 'Enable', 'off');
             mSubItem(2).Callback = [];
@@ -453,11 +452,11 @@ classdef App < handle
             mSubItem(5).Callback = [];
 
             mSubItem(6) = uimenu(mItem(6), 'Text', 'Add Injection(s)', 'Separator', 'on');
-            mSubItem(6).Callback = @(src, event) obj.addObjectToMouse('injection');
+            mSubItem(6).Callback = @(src, event) obj.addObjectToSubject('injection');
             mSubItem(6).Accelerator = 'i';
 
             mSubItem(7) = uimenu(mItem(6), 'Text', 'Add Annotation(s)', 'Separator', 'on', 'Enable', 'off');
-            mSubItem(7).Callback = @(src, event) obj.addObjectToMouse('annotation');
+            mSubItem(7).Callback = @(src, event) obj.addObjectToSubject('annotation');
 
             mItem(3) = uimenu(obj.hFigure, 'Text', 'Show');
             mSubItem(2) = uimenu(mItem(3), 'Text', 'Show All FoVs');
@@ -708,7 +707,7 @@ classdef App < handle
 
             uicc = getappdata(obj.hFigure, 'UIComponentCanvas');
 
-            padX = sum(obj.mouseDropdownMenu.Position([1,3])) + 8;
+            padX = sum(obj.subjectDropdownMenu.Position([1,3])) + 8;
 
             % Create toolbar
             hToolbar = uim.widget.Toolbar(uicc, ...
@@ -755,35 +754,35 @@ classdef App < handle
             xPosition = 5;
             yPosition = obj.hFigure.Position(4) - 25 - 5;
 
-           % Create SelectbyMouseDropDown
-            obj.mouseDropdownMenu = uicontrol('Parent', obj.hFigure);
-            obj.mouseDropdownMenu.Style = 'popup';
-            obj.mouseDropdownMenu.String = {'No Selection'};
-            obj.mouseDropdownMenu.Callback = @(src, event) obj.hFigure;
-            obj.mouseDropdownMenu.Position = [xPosition, yPosition 135 25];
-            obj.mouseDropdownMenu.Callback = @obj.onMouseSelectionChanged;
-            obj.mouseDropdownMenu.FontSize = 13;
+           % Create the subject selection menu
+            obj.subjectDropdownMenu = uicontrol('Parent', obj.hFigure);
+            obj.subjectDropdownMenu.Style = 'popup';
+            obj.subjectDropdownMenu.String = {'No Selection'};
+            obj.subjectDropdownMenu.Callback = @(src, event) obj.hFigure;
+            obj.subjectDropdownMenu.Position = [xPosition, yPosition 135 25];
+            obj.subjectDropdownMenu.Callback = @obj.onSubjectSelectionChanged;
+            obj.subjectDropdownMenu.FontSize = 13;
 
             happy = false;
             while ~happy
-                if obj.mouseDropdownMenu.Extent(4) > 23
-                    obj.mouseDropdownMenu.FontSize = obj.mouseDropdownMenu.FontSize - 1;
+                if obj.subjectDropdownMenu.Extent(4) > 23
+                    obj.subjectDropdownMenu.FontSize = obj.subjectDropdownMenu.FontSize - 1;
                 else
                     happy = true;
                 end
             end
 
-            obj.setMouseSelectorPosition()
+            obj.setSubjectSelectorPosition()
         end
 
-        function setMouseSelectorPosition(obj)
+        function setSubjectSelectorPosition(obj)
 
-            componentHeight = obj.mouseDropdownMenu.Extent(4);
-            obj.mouseDropdownMenu.Position(4) = componentHeight;
-            obj.mouseDropdownMenu.Position(2) = obj.hFigure.Position(4) - ...
+            componentHeight = obj.subjectDropdownMenu.Extent(4);
+            obj.subjectDropdownMenu.Position(4) = componentHeight;
+            obj.subjectDropdownMenu.Position(2) = obj.hFigure.Position(4) - ...
                 componentHeight - 3;
 
-            obj.mouseDropdownMenu.TooltipString = 'Mouse Selection';
+            obj.subjectDropdownMenu.TooltipString = 'Subject Selection';
         end
 
         function createAxesContextMenu(obj)
@@ -791,13 +790,13 @@ classdef App < handle
             m = uicontextmenu(obj.hFigure);
 
             mitem = uimenu(m, 'Text', 'Add Cranial Window...');
-            mitem.Callback = @(src, event) obj.addObjectToMouse('window');
+            mitem.Callback = @(src, event) obj.addObjectToSubject('window');
 
             mitem = uimenu(m, 'Text', 'Add Injections Spots...');
-            mitem.Callback = @(src, event) obj.addObjectToMouse('injection');
+            mitem.Callback = @(src, event) obj.addObjectToSubject('injection');
 
             mitem = uimenu(m, 'Text', 'Add Annotation...');
-            mitem.Callback = @(src, event) obj.addObjectToMouse('annotation');
+            mitem.Callback = @(src, event) obj.addObjectToSubject('annotation');
 
             obj.hAxes.UIContextMenu = m;
         end
@@ -1044,7 +1043,7 @@ classdef App < handle
 
         function loadFovDatabase(obj, loadPath)
 
-            % Todo: Add or replace mice in list and plot windows, fovs etc.
+            % Todo: Add or replace subjects in list and plot windows, fovs etc.
             if ~isempty(obj.Inventory.Subjects)
                 answer = questdlg('This will remove all the existing entries. Do you want to continue?');
                 if isempty(answer); answer = 'cancel'; end
@@ -1097,25 +1096,25 @@ classdef App < handle
 
             subjects = obj.Inventory.Subjects;
 
-            % Add mouse entries to listbox.
+            % Add the subjects to the selection menu.
             for i = 1:numel(subjects)
-                obj.mouseDropdownMenu.String{i+1} = obj.getMouseLabel(subjects(i));
+                obj.subjectDropdownMenu.String{i+1} = obj.getSubjectLabel(subjects(i));
             end
 
-            % Reset selection of mouse to default (i.e No Selection)
-            obj.changeSelectedMouse(0)
+            % Reset the subject selection to default (i.e No Selection)
+            obj.changeSelectedSubject(0)
 
             % Todo: Make method for plotting entry on request. I.e first
-            % time mouse is selected...
+            % time a subject is selected...
             for i = 1:numel(subjects)
                 subjectId = subjects(i).SubjectId;
                 obj.mapObjects(i) = obj.createMapObjectEntry(subjectId);
 
-                obj.changeSelectedMouse(i)
+                obj.changeSelectedSubject(i)
 
                 for window = obj.Inventory.getWindows(subjectId)
                     hWindow = fovmanager.mapobject.CranialWindow(obj, window);
-                    obj.addObjectToMouse(hWindow)
+                    obj.addObjectToSubject(hWindow)
                     obj.selectedObject = hWindow;
 
                     for fov = obj.Inventory.getFovs(window.WindowId)
@@ -1126,17 +1125,17 @@ classdef App < handle
 
                 for injection = obj.Inventory.getInjections(subjectId)
                     hInjection = fovmanager.mapobject.InjectionSpot(obj, injection);
-                    obj.addObjectToMouse(hInjection)
+                    obj.addObjectToSubject(hInjection)
                 end
 
                 for annotation = obj.Inventory.getAnnotations(subjectId)
                     hAnnotation = fovmanager.mapobject.Annotation(obj, annotation);
-                    obj.addObjectToMouse(hAnnotation)
+                    obj.addObjectToSubject(hAnnotation)
                 end
             end
 
-            % Set the mouse selection to "No Selection" (index 0)
-            obj.changeSelectedMouse(0)
+            % Set the subject selection to "No Selection" (index 0)
+            obj.changeSelectedSubject(0)
             obj.isSaved = true;
 
             uistack(obj.hObjectInformation, 'top')
@@ -1200,13 +1199,13 @@ classdef App < handle
             obj.hFigure.Color = defColor;
 
             % Create a filename for the image
-            mouseName = obj.mouseDropdownMenu.String{obj.mouseDropdownMenu.Value};
-            if strcmp(mouseName, 'No Selection')
-                mouseName = 'fov';
+            subjectName = obj.subjectDropdownMenu.String{obj.subjectDropdownMenu.Value};
+            if strcmp(subjectName, 'No Selection')
+                subjectName = 'fov';
             end
             fileName = sprintf('%s_%s_%s.png', ...
                                     char(datetime('now'), 'yyyy_MM_dd_HHmmss'), ...
-                                        mouseName, ...
+                                        subjectName, ...
                                            'brainMap' );
 
             imwrite(im, fullfile(saveDir, fileName), 'PNG')
@@ -1333,9 +1332,9 @@ classdef App < handle
                 case {'uparrow', 'downarrow'}
                     if any(contains(event.Modifier, {'alt'}))
                         if strcmp(event.Key, 'uparrow')
-                            obj.changeSelectedMouse('prev')
+                            obj.changeSelectedSubject('prev')
                         else
-                            obj.changeSelectedMouse('next')
+                            obj.changeSelectedSubject('next')
                         end
                     end
 
@@ -1476,47 +1475,52 @@ classdef App < handle
             sessionIDs = sessionIDs(isValid);
         end
 
-        function [mId, hbLabel] = requestMouseInfo(obj, token)
+        function [subjectId, label] = requestSubjectInfo(obj, token)
+        %requestSubjectInfo Ask for the ID and label of a subject
+        %
+        %   token is 'Subject ID', 'Label' or 'Subject ID + Label', and
+        %   says what is asked for. An output that is not asked for, or
+        %   that is not valid, is ''.
 
             % todo: take current values as input and add as default values
             % in inputdlg.
 
-            mId = '';
-            hbLabel = '';
+            subjectId = '';
+            label = '';
 
             % Use input dlg to get info from user
             switch token
-                case 'Mouse Id'
-                    answer = inputdlg('Enter Mouse ID');
+                case 'Subject ID'
+                    answer = inputdlg('Enter subject ID');
                     if isempty(answer); return; end
-                    mId = answer{1};
-                case 'Headbar Label'
-                    answer = inputdlg('Enter Headbar Label');
+                    subjectId = answer{1};
+                case 'Label'
+                    answer = inputdlg('Enter label, for example of the head bar');
                     if isempty(answer); return; end
-                    hbLabel = answer{1};
-                case 'Mouse Id + Headbar Label'
-                    answer = inputdlg({'Enter Mouse Id', 'Enter Headbar Label (optional)'});
+                    label = answer{1};
+                case 'Subject ID + Label'
+                    answer = inputdlg({'Enter subject ID', 'Enter label, for example of the head bar (optional)'});
                     if isempty(answer); return; end
-                    mId = answer{1};
-                    hbLabel = answer{2};
+                    subjectId = answer{1};
+                    label = answer{2};
             end
 
             % Accept only IDs that follow the setup's convention.
-            if ~isempty(mId)
+            if ~isempty(subjectId)
                 setup = fovmanager.setup.Configuration.current();
-                if ~setup.isValidSubjectId(mId)
-                    msg = sprintf('Error: Mouse ID "%s" does not match \nthe pattern %s of the setup "%s"', ...
-                        mId, setup.SubjectIdPattern, setup.Name);
+                if ~setup.isValidSubjectId(subjectId)
+                    msg = sprintf('Error: Subject ID "%s" does not match \nthe pattern %s of the setup "%s"', ...
+                        subjectId, setup.SubjectIdPattern, setup.Name);
                     obj.msgBox.displayMessage(msg, 2)
-                    mId = '';
+                    subjectId = '';
                     return
                 end
 
-                % Inventory records refer to their mouse by its ID, so the
+                % Inventory records refer to their subject by its ID, so the
                 % ID must be unique.
-                if ~isempty(obj.Inventory.getSubject(mId))
-                    obj.msgBox.displayMessage(sprintf('Error: Mouse ID "%s" is already in use', mId), 2)
-                    mId = '';
+                if ~isempty(obj.Inventory.getSubject(subjectId))
+                    obj.msgBox.displayMessage(sprintf('Error: Subject ID "%s" is already in use', subjectId), 2)
+                    subjectId = '';
                     return
                 end
             end
@@ -1524,32 +1528,31 @@ classdef App < handle
 
 % % % % Database / FOV List methods
 
-        function addMouse(obj, ~, ~)
+        function addSubject(obj, ~, ~)
 
-            infoRequest = 'Mouse Id + Headbar Label';
-            [mouseId, headbarLabel] = obj.requestMouseInfo(infoRequest);
+            [subjectId, label] = obj.requestSubjectInfo('Subject ID + Label');
 
-            if isempty(mouseId); return; end
+            if isempty(subjectId); return; end
 
-            % Add mouse info to database
-            subject = obj.Inventory.add(fovmanager.model.Subject(mouseId, Label=headbarLabel));
+            % Add the subject to the inventory
+            subject = obj.Inventory.add(fovmanager.model.Subject(subjectId, Label=label));
             obj.mapObjects(end+1) = obj.createMapObjectEntry(subject.SubjectId);
             obj.isSaved = false;
 
-            obj.mouseDropdownMenu.String{end+1} = obj.getMouseLabel(subject);
+            obj.subjectDropdownMenu.String{end+1} = obj.getSubjectLabel(subject);
 
-            % Select the newly created mouse entry. The dropdown menu list
+            % Select the newly created subject. The dropdown menu list
             % has n+1 entries so subtract 1.
-            newMouseIndex = numel(obj.mouseDropdownMenu.String) - 1;
-            obj.changeSelectedMouse(newMouseIndex)
+            newSubjectIndex = numel(obj.subjectDropdownMenu.String) - 1;
+            obj.changeSelectedSubject(newSubjectIndex)
         end
 
-        function mLabel = getMouseLabel(~, subject)
-
-            mLabel = sprintf('mouse %s', subject.SubjectId);
+        function menuLabel = getSubjectLabel(~, subject)
+        %getSubjectLabel The text of a subject in the selection menu: its ID and label
+            menuLabel = char(subject.SubjectId);
 
             if subject.Label ~= ""
-                mLabel = sprintf('%s (%s)', mLabel, subject.Label);
+                menuLabel = sprintf('%s (%s)', menuLabel, subject.Label);
             end
         end
 
@@ -1564,66 +1567,65 @@ classdef App < handle
         function subject = getSelectedSubject(obj)
         %getSelectedSubject The subject record selected in the menu, or empty
             subject = fovmanager.model.Subject.empty;
-            mInd = obj.getCurrentMouseSelection();
-            if ~isempty(mInd) && mInd > 0
-                subject = obj.Inventory.getSubject(obj.mapObjects(mInd).SubjectId);
+            subjectIndex = obj.getCurrentSubjectSelection();
+            if ~isempty(subjectIndex) && subjectIndex > 0
+                subject = obj.Inventory.getSubject(obj.mapObjects(subjectIndex).SubjectId);
             end
         end
 
-        function renameMouse(obj, src, ~)
+        function editSubject(obj, src, ~)
 
-            mInd = obj.getCurrentMouseSelection();
-            if mInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+            subjectIndex = obj.getCurrentSubjectSelection();
+            if subjectIndex == 0
+                obj.msgBox.displayMessage('Hint: No subject is selected', 1)
                 return
             end
 
             subject = obj.getSelectedSubject();
 
             switch src.Text
-                case 'Edit Mouse Id'
-                    [mId, ~] = obj.requestMouseInfo('Mouse Id');
-                    if isempty(mId); return; end
-                    obj.Inventory.renameSubject(subject.SubjectId, mId);
-                    obj.mapObjects(mInd).SubjectId = subject.SubjectId;
+                case 'Edit Subject ID'
+                    [newSubjectId, ~] = obj.requestSubjectInfo('Subject ID');
+                    if isempty(newSubjectId); return; end
+                    obj.Inventory.renameSubject(subject.SubjectId, newSubjectId);
+                    obj.mapObjects(subjectIndex).SubjectId = subject.SubjectId;
 
-                case 'Edit Headbar Label'
-                    [~, hbLabel] = obj.requestMouseInfo('Headbar Label');
-                    if isempty(hbLabel); return; end
-                    subject.Label = hbLabel;
+                case 'Edit Label'
+                    [~, label] = obj.requestSubjectInfo('Label');
+                    if isempty(label); return; end
+                    subject.Label = label;
             end
             obj.isSaved = false;
 
-            mLabel = obj.getMouseLabel(subject);
-            % Note: +1 because dropdown menu items is length numMice + 1
-            obj.mouseDropdownMenu.String{ mInd+1 } = mLabel;
+            % Note: +1 because dropdown menu items is length numSubjects + 1
+            obj.subjectDropdownMenu.String{ subjectIndex+1 } = obj.getSubjectLabel(subject);
         end
 
-        function deleteMouse(obj, ~, ~)
-            mInd = obj.getCurrentMouseSelection();
-            if mInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+        function deleteSubject(obj, ~, ~)
+            subjectIndex = obj.getCurrentSubjectSelection();
+            if subjectIndex == 0
+                obj.msgBox.displayMessage('Hint: No subject is selected', 1)
                 return
             end
 
             answer = questdlg('Are you sure? There is no way back...');
             switch answer
                 case 'Yes'
-                    obj.deleteMapObjects(mInd)
+                    obj.deleteMapObjects(subjectIndex)
                     obj.Inventory.remove(obj.getSelectedSubject())
-                    obj.mapObjects(mInd) = [];
+                    obj.mapObjects(subjectIndex) = [];
                     obj.isSaved = false;
-                    obj.mouseDropdownMenu.String(mInd+1) = [];
-                    obj.changeSelectedMouse(0) % Reset selection
+                    obj.subjectDropdownMenu.String(subjectIndex+1) = [];
+                    obj.changeSelectedSubject(0) % Reset selection
             end
         end
 
-        function addObjectToMouse(obj, objectOrType)
+        function addObjectToSubject(obj, objectOrType)
 
-            currentMouseInd = obj.getCurrentMouseSelection();
+            subjectIndex = obj.getCurrentSubjectSelection();
 
-            if currentMouseInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+            if subjectIndex == 0
+                obj.msgBox.displayMessage('Hint: No subject is selected', 1)
                 return
             end
 
@@ -1657,7 +1659,7 @@ classdef App < handle
             % Should add newWindow as input here.. Then I can avoid putting
             % the windowHandle in the UserData of the plotHandle.
             for i = 1:numel(hObject)
-                obj.mapObjects(currentMouseInd).(dbField)(end+1) = hObject(i);
+                obj.mapObjects(subjectIndex).(dbField)(end+1) = hObject(i);
                 hObject(i).guiHandle.ButtonDownFcn = {@obj.selectObject, hObject(i)};
 
                 if isa(hObject(i), 'fovmanager.mapobject.CranialWindow') && ...
@@ -1678,9 +1680,9 @@ classdef App < handle
 
             newWindow = [];
 
-            % Check that mouse is selected
-            currentMouseInd = obj.getCurrentMouseSelection;
-            if isempty(currentMouseInd) || currentMouseInd == 0; errordlg('No mouse is selected'); return; end
+            % Check that a subject is selected
+            subjectIndex = obj.getCurrentSubjectSelection;
+            if isempty(subjectIndex) || subjectIndex == 0; errordlg('No subject is selected'); return; end
 
             % Request window shape and position from user
             windowShape = fovmanager.mapobject.CranialWindow.requestShape();
@@ -1756,9 +1758,9 @@ classdef App < handle
 
         function addInjections(obj, hInjection)
 
-            currentMouseInd = obj.getCurrentMouseSelection();
-            if currentMouseInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+            subjectIndex = obj.getCurrentSubjectSelection();
+            if subjectIndex == 0
+                obj.msgBox.displayMessage('Hint: No subject is selected', 1)
                 return
             end
 
@@ -1768,8 +1770,8 @@ classdef App < handle
             end
 
             % Add to database
-            currentMouseInd = obj.getCurrentMouseSelection();
-            obj.mapObjects(currentMouseInd).Injections(end+1:end+numel(hInjection)) = hInjection;
+            subjectIndex = obj.getCurrentSubjectSelection();
+            obj.mapObjects(subjectIndex).Injections(end+1:end+numel(hInjection)) = hInjection;
 
             % Add callbacks on selection of the window in the gui
             % Should add newWindow as input here.. Then I can avoid putting
@@ -1979,26 +1981,26 @@ classdef App < handle
                 obj.selectedObject = [];
             end
 
-            mInd = obj.getCurrentMouseSelection();
-            if mInd == 0; return; end
+            subjectIndex = obj.getCurrentSubjectSelection();
+            if subjectIndex == 0; return; end
 
             switch objectClass
                 case {'window', 'fovmanager.mapobject.CranialWindow'}
-                    isDeletedWindow = ~isvalid(obj.mapObjects(mInd).Windows);
-                    obj.mapObjects(mInd).Windows(isDeletedWindow) = [];
+                    isDeletedWindow = ~isvalid(obj.mapObjects(subjectIndex).Windows);
+                    obj.mapObjects(subjectIndex).Windows(isDeletedWindow) = [];
                 case {'fov', 'fovmanager.mapobject.FoV'}
-                    for i = 1:numel(obj.mapObjects(mInd).Windows)
-                        isDeletedFov = ~isvalid(obj.mapObjects(mInd).Windows(i).fovArray);
+                    for i = 1:numel(obj.mapObjects(subjectIndex).Windows)
+                        isDeletedFov = ~isvalid(obj.mapObjects(subjectIndex).Windows(i).fovArray);
                         if any(isDeletedFov)
-                            obj.mapObjects(mInd).Windows(i).fovArray(isDeletedFov) = [];
+                            obj.mapObjects(subjectIndex).Windows(i).fovArray(isDeletedFov) = [];
                         end
                     end
                 case {'injection', 'fovmanager.mapobject.InjectionSpot'}
-                    isDeletedInjection = ~isvalid(obj.mapObjects(mInd).Injections);
-                    obj.mapObjects(mInd).Injections(isDeletedInjection) = [];
+                    isDeletedInjection = ~isvalid(obj.mapObjects(subjectIndex).Injections);
+                    obj.mapObjects(subjectIndex).Injections(isDeletedInjection) = [];
                 case {'annotation', 'fovmanager.mapobject.Annotation'}
-                    isDeletedAnnot = ~isvalid(obj.mapObjects(mInd).Annotations);
-                    obj.mapObjects(mInd).Annotations(isDeletedAnnot) = [];
+                    isDeletedAnnot = ~isvalid(obj.mapObjects(subjectIndex).Annotations);
+                    obj.mapObjects(subjectIndex).Annotations(isDeletedAnnot) = [];
             end
 
             obj.isSaved = false;
@@ -2015,11 +2017,11 @@ classdef App < handle
         end
 
         function resetGui(obj)
-        %resetGui Reset app by clearing database, mouse list and plot handles
+        %resetGui Reset app by clearing database, subject list and plot handles
 
             obj.clearDatabase()
-            obj.changeSelectedMouse(0) % Reset mouse selection
-            obj.mouseDropdownMenu.String(2:end) = [];
+            obj.changeSelectedSubject(0) % Reset subject selection
+            obj.subjectDropdownMenu.String(2:end) = [];
             delete(obj.tempFovHandles); obj.tempFovHandles = [];
 
             if ~isempty(obj.resizeRectHandle)
@@ -2331,39 +2333,39 @@ classdef App < handle
 
 % % % % Callback Methods
 
-        function onMouseSelectionChanged(obj, src, ~)
-        %onMouseSelectionChanged Callback on listbox/popupmenu selection
+        function onSubjectSelectionChanged(obj, src, ~)
+        %onSubjectSelectionChanged Callback on listbox/popupmenu selection
             % NB! To make life easy, I added an element to the top of the
-            % list called None. The actual mouse index is therefore the
+            % list called None. The actual subject index is therefore the
             % listbox value - 1.
 
-            newMouseIndex = src.Value-1;
-            obj.changeSelectedMouse(newMouseIndex)
+            newSubjectIndex = src.Value-1;
+            obj.changeSelectedSubject(newSubjectIndex)
         end
 
-        function currentMouseInd = getCurrentMouseSelection(obj)
-        %getCurrentMouseSelection Get current mouse selection
+        function subjectIndex = getCurrentSubjectSelection(obj)
+        %getCurrentSubjectSelection Get current subject selection
         %
-        %   Note: This method corrects for the fact that the mouse
+        %   Note: This method corrects for the fact that the subject
         %   selection control contains one more entry then the number of
-        %   mice (i.e the No Selection option)
-            if isvalid(obj.mouseDropdownMenu)
-                currentMouseInd = obj.mouseDropdownMenu.Value-1;
+        %   subjects (i.e the No Selection option)
+            if isvalid(obj.subjectDropdownMenu)
+                subjectIndex = obj.subjectDropdownMenu.Value-1;
             else
-                currentMouseInd = [];
+                subjectIndex = [];
             end
         end
 
-        function setCurrentMouseSelection(obj, currentMouseInd)
+        function setCurrentSubjectSelection(obj, subjectIndex)
             % Make sure value of dropdown selection menu is updated.
-            if currentMouseInd ~= obj.mouseDropdownMenu.Value + 1
-                obj.mouseDropdownMenu.Value = currentMouseInd + 1;
+            if subjectIndex ~= obj.subjectDropdownMenu.Value + 1
+                obj.subjectDropdownMenu.Value = subjectIndex + 1;
             end
         end
 
-        function changeSelectedMouse(obj, currentMouseInd)
+        function changeSelectedSubject(obj, subjectIndex)
 
-            % Hide windows for other mice and show window for this mouse
+            % Hide windows for other subjects and show window for this subject
 
             % Todo: Generalize, so that I can add more fovmanager.mapobject.BaseObjects and have
             % this code take care of that automatically. i.e loop over
@@ -2372,23 +2374,23 @@ classdef App < handle
             % If no number is supplied, just run a refresh on the current
             % selection.
             if nargin < 2
-                currentMouseInd = obj.getCurrentMouseSelection();
+                subjectIndex = obj.getCurrentSubjectSelection();
             end
 
-            if isa(currentMouseInd, 'char')
-                switch currentMouseInd
+            if isa(subjectIndex, 'char')
+                switch subjectIndex
                     case 'prev'
-                        currentMouseInd = obj.getCurrentMouseSelection();
-                        currentMouseInd = currentMouseInd - 1;
+                        subjectIndex = obj.getCurrentSubjectSelection();
+                        subjectIndex = subjectIndex - 1;
 
                     case 'next'
-                        currentMouseInd = obj.getCurrentMouseSelection();
-                        currentMouseInd = currentMouseInd + 1;
+                        subjectIndex = obj.getCurrentSubjectSelection();
+                        subjectIndex = subjectIndex + 1;
                 end
             end
 
-            % Return if mouse selection is outside of selection range
-            if currentMouseInd < 0 || currentMouseInd > numel(obj.mapObjects)
+            % Return if subject selection is outside of selection range
+            if subjectIndex < 0 || subjectIndex > numel(obj.mapObjects)
                 return
             end
 
@@ -2396,7 +2398,7 @@ classdef App < handle
                 if ~isempty(obj.mapObjects(i).Windows)
                     tmpH = [obj.mapObjects(i).Windows(:).guiHandle];
 
-                    if i == currentMouseInd
+                    if i == subjectIndex
                         set(tmpH, 'Visible', 'on')
                         set(tmpH, 'HandleVisibility', 'on')
                     else
@@ -2408,7 +2410,7 @@ classdef App < handle
                 if ~isempty(obj.mapObjects(i).Injections)
                     tmpH = [obj.mapObjects(i).Injections(:).guiHandle];
 
-                    if i == currentMouseInd && fovmanager.getpref("ShowInjections")
+                    if i == subjectIndex && fovmanager.getpref("ShowInjections")
                         set(tmpH, 'Visible', 'on')
                         set(tmpH, 'HandleVisibility', 'on')
                     else
@@ -2420,7 +2422,7 @@ classdef App < handle
                 if ~isempty(obj.mapObjects(i).Annotations)
                     tmpH = [obj.mapObjects(i).Annotations(:).guiHandle];
 
-                    if i == currentMouseInd
+                    if i == subjectIndex
                         set(tmpH, 'Visible', 'on')
                         set(tmpH, 'HandleVisibility', 'on')
                     else
@@ -2438,7 +2440,7 @@ classdef App < handle
             end
 
             % Make sure value of dropdown selection menu is updated.
-            obj.setCurrentMouseSelection(currentMouseInd)
+            obj.setCurrentSubjectSelection(subjectIndex)
 
             obj.makeBackgroundOpaque()
         end
@@ -2458,8 +2460,8 @@ classdef App < handle
                     visibleState = 'on';
             end
 
-            mInd = obj.getCurrentMouseSelection();
-            windowH = obj.mapObjects(mInd).Windows(1);
+            subjectIndex = obj.getCurrentSubjectSelection();
+            windowH = obj.mapObjects(subjectIndex).Windows(1);
 
             tmpH = findobj(windowH.guiHandle, 'DisplayName', 'FoV');
             set(tmpH, 'Visible', visibleState)
@@ -2475,8 +2477,8 @@ classdef App < handle
                 nFovs = nFovs / 2; % If fovs are already copied to axes,
                                                 % there are twice as many
 
-                % Set the mouse selection to no selection (index 0)
-                obj.changeSelectedMouse(0)
+                % Set the subject selection to no selection (index 0)
+                obj.changeSelectedSubject(0)
 
                 if isempty(obj.tempFovHandles) || nFovs ~= numel(obj.tempFovHandles)
 
@@ -2593,11 +2595,11 @@ classdef App < handle
 
             if ~fovmanager.getpref("OpaqueBackground"); return; end
 
-            mInd = obj.getCurrentMouseSelection(); %NB: First element of lb is none
-            if mInd == 0; return; end
+            subjectIndex = obj.getCurrentSubjectSelection(); %NB: First element of lb is none
+            if subjectIndex == 0; return; end
 
-            if ~isempty(obj.mapObjects(mInd).Windows)
-                winH = findobj(obj.mapObjects(mInd).Windows(:).guiHandle, 'Tag', 'Window Outline');
+            if ~isempty(obj.mapObjects(subjectIndex).Windows)
+                winH = findobj(obj.mapObjects(subjectIndex).Windows(:).guiHandle, 'Tag', 'Window Outline');
                 windowOutlines = arrayfun(@(h) [h.XData, h.YData], winH, 'UniformOutput', false);
                 obj.hBg = fovmanager.view.makeMapOpaque(obj.hAxes, windowOutlines);
             end
@@ -2612,15 +2614,15 @@ classdef App < handle
 
     methods (Access = private)
 
-        function deleteMapObjects(obj, mouseIndex)
-        %deleteMapObjects Delete the windows, injections and annotations of a mouse
+        function deleteMapObjects(obj, subjectIndex)
+        %deleteMapObjects Delete the windows, injections and annotations of a subject
         %   Deleting a map object deletes its graphics. The graphics of the
         %   FoVs in a window are children of the window's graphics, so they
         %   are deleted with the window.
 
-            delete(obj.mapObjects(mouseIndex).Windows)
-            delete(obj.mapObjects(mouseIndex).Injections)
-            delete(obj.mapObjects(mouseIndex).Annotations)
+            delete(obj.mapObjects(subjectIndex).Windows)
+            delete(obj.mapObjects(subjectIndex).Injections)
+            delete(obj.mapObjects(subjectIndex).Annotations)
         end
 
         function value = getAppState(~, settingName)
@@ -2860,7 +2862,7 @@ classdef App < handle
                 'Click >here< to go to fovmanager Wiki (under construction)\n', ...
                 ...
                 '\bGet Started', ...
-                [char(1161), '   Add new mice using the "+" button in the upper right corner'], ...
+                [char(1161), '   Add new subjects from the Inventory menu'], ...
                 [char(1161), '   Add new cranial windows or injections spots by right clicking the map'], ...
                 [char(1161), '   Add FoVs by right clicking an existing window'], ...
                 [char(1161), '   Right click objects for additional options'], ...
