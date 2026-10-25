@@ -157,10 +157,9 @@ classdef App < handle
                 setpref('fovmanager', 'figureLocation', obj.hFigure.Position(1:2));
             end
 
-            % Delete windows to get rid of listeners before deleting obj.
+            % Delete map objects to get rid of listeners before deleting obj.
             for i = 1:numel(obj.fovDatabase)
-                delete(obj.fovDatabase(i).Windows)
-                delete(obj.fovDatabase(i).Injections)
+                obj.deleteMapObjects(i)
             end
 
             % Close figure
@@ -1656,10 +1655,10 @@ classdef App < handle
                 return;
             end
 
-            answer = questdlg('Are you sure? There is way back...');
+            answer = questdlg('Are you sure? There is no way back...');
             switch answer
                 case 'Yes'
-                    delete(obj.fovDatabase(mInd).Windows)
+                    obj.deleteMapObjects(mInd)
                     obj.fovDatabase(mInd) = [];
                     obj.mouseDropdownMenu.String(mInd+1) = [];
                     obj.changeSelectedMouse(0) % Reset selection
@@ -2035,9 +2034,7 @@ classdef App < handle
         function clearDatabase(obj)
 
             for i = 1:numel(obj.fovDatabase)
-                delete(obj.fovDatabase(i).Windows)
-                delete(obj.fovDatabase(i).Injections)
-                delete(obj.fovDatabase(i).Annotations)
+                obj.deleteMapObjects(i)
             end
 
             obj.fovDatabase=[];
@@ -2676,6 +2673,20 @@ classdef App < handle
             if ~isempty(obj.hBg) && isvalid(obj.hBg)
                 delete(obj.hBg)
             end
+        end
+    end
+
+    methods (Access = private)
+
+        function deleteMapObjects(obj, mouseIndex)
+        %deleteMapObjects Delete the windows, injections and annotations of a mouse
+        %   Deleting a map object deletes its graphics. The graphics of the
+        %   FoVs in a window are children of the window's graphics, so they
+        %   are deleted with the window.
+
+            delete(obj.fovDatabase(mouseIndex).Windows)
+            delete(obj.fovDatabase(mouseIndex).Injections)
+            delete(obj.fovDatabase(mouseIndex).Annotations)
         end
     end
 
