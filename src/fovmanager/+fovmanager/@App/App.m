@@ -38,6 +38,7 @@ classdef App < handle
         WindowMouseMotionListener
         WindowMouseReleaseListener
         DataCursorToggledListener
+        PreferenceListeners = event.listener.empty % Apply a preference when it changes
 
         % Temp handles...
         subjectDropdownMenu
@@ -124,6 +125,10 @@ classdef App < handle
             obj.initialized = true;
             obj.isSaved = true;
 
+            if mode == 1
+                obj.listenToPreferences()
+            end
+
             if ~nargout
                 clear obj
             end
@@ -150,6 +155,9 @@ classdef App < handle
                 obj.setAppState("FigureLocation", obj.hFigure.Position(1:2))
             end
 
+            % A closed app does not react to later preference changes.
+            delete(obj.PreferenceListeners)
+
             % Delete map objects to get rid of listeners before deleting obj.
             for i = 1:numel(obj.mapObjects)
                 obj.deleteMapObjects(i)
@@ -164,6 +172,54 @@ classdef App < handle
     end
 
     methods (Access = protected, Hidden) % Gui Construction
+
+        function listenToPreferences(obj)
+        %listenToPreferences Apply each preference the app shows when it changes
+        %
+        %   The settings group notifies PostSet when the active value of a
+        %   setting changes: when a personal or temporary value is set,
+        %   with the settings dialog, fovmanager.setpref or the settings
+        %   API, and when one is cleared. Writing a value equal to the
+        %   active one does not notify. The listeners are deleted with
+        %   the app.
+
+            settingsTree = settings();
+            preferenceNames = ["Atlas", "Appearance", "ShowGrayscaleImages", ...
+                "ShowInjections", "LabelHemisphere", "OpaqueBackground"];
+
+            for name = preferenceNames
+                obj.PreferenceListeners(end+1) = listener(settingsTree.fovmanager, name, ...
+                    'PostSet', @(~, ~) obj.onPreferenceChanged(name));
+            end
+        end
+
+        function onPreferenceChanged(obj, preferenceName)
+        %onPreferenceChanged Apply the new value of a preference to the app
+
+            if ~isvalid(obj) || ~obj.initialized || ~isvalid(obj.hFigure)
+                return
+            end
+
+            value = fovmanager.getpref(preferenceName);
+
+            % An error from applying a value, such as an atlas that cannot
+            % be downloaded, is shown in the app rather than lost in the
+            % listener.
+            try
+                switch preferenceName
+                    case "Atlas"
+                        obj.switchAtlas(value)
+                    case "Appearance"
+                        obj.setAppearance()
+                    case "OpaqueBackground"
+                        obj.makeBackgroundOpaque()
+                    otherwise
+                        obj.onSettingsChanged(char(preferenceName), value)
+                end
+            catch ME
+                obj.msgBox.displayMessage(ME.message, 3)
+            end
+        end
 
         function onSettingsChanged(obj, fieldname, value)
            switch fieldname
@@ -232,14 +288,17 @@ classdef App < handle
         end
 
         function setAppearance(obj, newAppearance)
+        %setAppearance Show the app in the appearance of the Appearance preference
+        %
+        %   setAppearance(obj, newAppearance) sets the preference, and the
+        %   preference listener applies it.
 
-            if nargin < 2
-                newAppearance = fovmanager.getpref("Appearance");
-            else
+            if nargin >= 2
                 fovmanager.setpref(Appearance=newAppearance)
+                return
             end
 
-            S = obj.getAppearance(newAppearance);
+            S = obj.getAppearance(fovmanager.getpref("Appearance"));
 
             % Set colors of figure and axes
             obj.hFigure.Color = S.FigureBackgroundColor;
@@ -300,14 +359,10 @@ classdef App < handle
                 'LabelHemisphere', validatestring(answers{3}, {'left', 'right'}), ...
                 'AskBeforeDelete', logical(str2double(answers{4})));
 
+            % The preference listeners apply the values that changed.
             preferenceNames = fieldnames(newValues);
             for i = 1:numel(preferenceNames)
-                name = preferenceNames{i};
-                previousValue = preferences.(name);
-                preferences.(name) = newValues.(name);
-                if ~isequal(previousValue, preferences.(name))
-                    obj.onSettingsChanged(name, preferences.(name))
-                end
+                preferences.(preferenceNames{i}) = newValues.(preferenceNames{i});
             end
         end
 
