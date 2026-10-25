@@ -206,12 +206,45 @@ classdef Annotation < fovmanager.mapobject.BaseObject
     methods (Static)
 
         function S = interactiveDialog()
+        %interactiveDialog Ask for the shape, name, color and radius of a new annotation
+        %
+        %   S = Annotation.interactiveDialog() returns a struct with the
+        %   fields name, shape, color (RGB) and radius (in um). The radius
+        %   is 0 if the user cancels or enters a value that is not valid.
 
             shapes = fovmanager.mapobject.Annotation.getShapes();
 
-            S = struct('name', '', 'shape_', {shapes.Alternatives}, ...
-                'shape', shapes.Selection, 'color', 'k', 'radius', 0);
-            S = tools.editStruct(S);
+            S = struct('name', '', 'shape', shapes.Selection, 'color', [0, 0, 0], 'radius', 0);
+
+            [shapeIndex, isSelected] = listdlg( ...
+                'PromptString', 'Select Shape:', ...
+                'SelectionMode', 'single', ...
+                'ListString', shapes.Alternatives, ...
+                'InitialValue', find(strcmp(shapes.Alternatives, shapes.Selection)), ...
+                'ListSize', [150, 75]);
+            if ~isSelected; return; end
+
+            answer = inputdlg({'Name', 'Color, for example k, red or #FF0000', 'Radius (um)'}, ...
+                'Add Annotation', 1, {'', 'k', ''});
+            if isempty(answer); return; end
+
+            radius = str2double(answer{3});
+            if isnan(radius) || radius <= 0
+                errordlg('The radius must be a positive number.', 'Invalid radius')
+                return
+            end
+
+            try
+                color = validatecolor(answer{2});
+            catch ME
+                errordlg(ME.message, 'Invalid color')
+                return
+            end
+
+            S.name = answer{1};
+            S.shape = shapes.Alternatives{shapeIndex};
+            S.color = color;
+            S.radius = radius;
         end
 
         function shapes = getShapes()
