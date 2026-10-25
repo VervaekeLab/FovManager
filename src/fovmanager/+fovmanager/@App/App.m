@@ -981,9 +981,14 @@ classdef App < handle
                 end
             end
 
-            save(savePath, 'fovDb')
+            inventory = fovmanager.internal.readInventoryV1(fovDb);
+            savePath = obj.writeInventoryFile(inventory, savePath);
+            if isempty(savePath); return; end
             obj.isSaved = true;
 
+            obj.currentFile = savePath;
+            [~, fileName] = fileparts(savePath);
+            obj.hFigure.Name = sprintf('FOV Manager (%s)', fileName);
             obj.updateRecentFilesList(savePath)
 
             % Its a little bit funny if something like this does not
@@ -997,6 +1002,60 @@ classdef App < handle
                 newStr = sprintf('%s%s\n', newStr, msg(ii:ie) );
             end
             fprintf('%s', newStr)
+        end
+
+        function savePath = writeInventoryFile(obj, inventory, savePath)
+        %writeInventoryFile Save the inventory, asking before replacing a file of an earlier version
+        %
+        %   savePath = writeInventoryFile(obj, inventory, savePath) saves
+        %   the inventory to savePath and returns the path it was saved
+        %   to, or '' if the user cancelled. Earlier versions of the FOV
+        %   Manager, such as the one bundled with NANSEN, cannot read the
+        %   format saved now, so a file they saved is replaced only when
+        %   the user chooses to. The default is to save to a new file, and
+        %   if the earlier file was the default inventory file, the new
+        %   file becomes the default.
+
+            isVersionOneFile = isfile(savePath) && ...
+                ismember('fovDb', {whos('-file', savePath).name});
+            if ~isVersionOneFile
+                inventory.save(savePath)
+                return
+            end
+
+            [folder, fileName, extension] = fileparts(savePath);
+            question = sprintf(['"%s" was saved by an earlier version of the FOV Manager, ', ...
+                'which cannot open the format saved now. Save to a new file, or replace it?'], ...
+                [fileName, extension]);
+            answer = questdlg(question, 'Save Inventory', ...
+                'Save as New File', 'Replace', 'Cancel', 'Save as New File');
+
+            switch answer
+                case 'Save as New File'
+                    suggestedPath = fullfile(folder, [fileName, '-v2', extension]);
+                    [newFileName, newFolder] = uiputfile({'*.mat'}, 'Save Inventory As', suggestedPath);
+                    if isequal(newFileName, 0)
+                        savePath = '';
+                        return
+                    end
+                    newPath = fullfile(newFolder, newFileName);
+
+                    % uiputfile has asked before replacing a file that exists.
+                    inventory.save(newPath, OverwriteVersion1=true)
+
+                    if strcmp(savePath, fovmanager.getpref("DefaultInventoryFile"))
+                        fovmanager.setpref(DefaultInventoryFile=newPath)
+                        obj.msgBox.displayMessage(sprintf( ...
+                            'The default inventory file is now "%s"', newFileName), 3)
+                    end
+                    savePath = newPath;
+
+                case 'Replace'
+                    inventory.save(savePath, OverwriteVersion1=true)
+
+                otherwise
+                    savePath = '';
+            end
         end
 
         function loadFovDatabase(obj, loadPath)
@@ -1046,7 +1105,11 @@ classdef App < handle
             obj.msgBox.displayMessage('Please wait while loading file...')
             C = onCleanup(@() obj.msgBox.clearMessage);
 
-            S = load(loadPath, 'fovDb');
+            % The map objects are created from the struct of earlier
+            % versions, which is converted from the inventory so that files
+            % of either format are read.
+            inventory = fovmanager.Inventory.load(loadPath);
+            S.fovDb = fovmanager.internal.inventoryToVersionOneStruct(inventory);
             obj.currentFile = loadPath;
 
             [~, fileName] = fileparts(loadPath);
@@ -1476,6 +1539,14 @@ classdef App < handle
                     msg = sprintf('Error: Mouse ID "%s" does not match \nthe pattern %s of the setup "%s"', ...
                         mId, setup.SubjectIdPattern, setup.Name);
                     obj.msgBox.displayMessage(msg, 2)
+                    mId = '';
+                    return
+                end
+
+                % Inventory records refer to their mouse by its ID, so the
+                % ID must be unique.
+                if ~isempty(obj.fovDatabase) && ismember(mId, {obj.fovDatabase.MouseId})
+                    obj.msgBox.displayMessage(sprintf('Error: Mouse ID "%s" is already in use', mId), 2)
                     mId = '';
                     return
                 end
