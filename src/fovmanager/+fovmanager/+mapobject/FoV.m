@@ -594,7 +594,7 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             % Create options list
             options = arrayfun(@(z) num2str(z, '%.3f'), zoomFactors, 'uni', 0);
-            options = cat(2, {'Load ini-file', 'Load sData'}, options, {'Other Zoom', 'Custom Size'});
+            options = cat(2, {'Read from Session...'}, options, {'Other Zoom', 'Custom Size'});
 
             % Prompt user to select among options
             [selectedInd, tf] = listdlg(...
@@ -607,14 +607,19 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             % Find zoomfactor based on choice
             switch choice
-                case 'Load ini-file'
-                    folderPath = uigetdir();
-                    S = getSciScanMetaData(folderPath);
-                    zoomFactor = S.zoomFactor;
+                case 'Read from Session...'
+                    answer = inputdlg('Enter the ID of a session to read the FoV size from');
+                    if isempty(answer) || strtrim(answer{1}) == ""; return; end
 
-                case 'Load sData'
-                    error('Not implemented')
-                    % Todo
+                    % The data loader gives the size of the session's FoV
+                    % in mm, as Create FoV from session reads it.
+                    try
+                        data = fovmanager.fileio.getdata(strtrim(answer{1}), "fovSize");
+                    catch ME
+                        errordlg(ME.message, 'Could not read the FoV size')
+                        return
+                    end
+                    fovSize = data.fovSize * 1000;
                 case 'Other Zoom'
                     input = inputdlg('Enter Zoom Factor');
                     if isempty(input); return; end
