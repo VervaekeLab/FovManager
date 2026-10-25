@@ -63,8 +63,7 @@ function mapFolder = prepareAtlas(atlasName, options)
     end
 
     if ~isfile(depthFile)
-        mapContents = load(mapFile, "sourceInfo");
-        depthVolume = fovmanager.brainglobe.buildDepthVolume(atlasFolder, mapContents.sourceInfo);
+        depthVolume = fovmanager.brainglobe.buildDepthVolume(atlasFolder);
         save(depthFile, "-struct", "depthVolume", "-v7")
     end
 end
