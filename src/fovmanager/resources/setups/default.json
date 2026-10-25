@@ -1,6 +1,7 @@
 {
     "SchemaVersion": 1,
     "Name": "Default setup",
+    "DataLoader": "",
     "Identifiers": {
         "SubjectIdPattern": "",
         "SessionIdPattern": ""

@@ -12,6 +12,7 @@ classdef Configuration
 %       {
 %           "SchemaVersion": 1,
 %           "Name": "Two-photon rig 1",
+%           "DataLoader": "mylab.fovmanager.loadSessionData",
 %           "Identifiers": {
 %               "SubjectIdPattern": "\\d{3,4}",
 %               "SessionIdPattern": "m\\d{4}-\\d{8}-\\d{2}"
@@ -30,6 +31,7 @@ classdef Configuration
 %       Field                                  Property
 %       -------------------------------------  ----------------------------
 %       Name                                   Name
+%       DataLoader                             DataLoader
 %       Identifiers.SubjectIdPattern           SubjectIdPattern
 %       Identifiers.SessionIdPattern           SessionIdPattern
 %       Microscope.FovSizeAtZoomOne (um)       FovSizeAtZoomOne
@@ -38,6 +40,10 @@ classdef Configuration
 %           .FlipHorizontal (logical)          ImageFlipHorizontal
 %           .FlipVertical (logical)            ImageFlipVertical
 %           .RotationAngle (degrees)           ImageRotationAngle
+%
+%   DataLoader is the name of a function on the MATLAB path that loads
+%   the data of a session, called as fovmanager.fileio.setDataLoader
+%   describes. An empty name means that no loader is configured.
 %
 %   An ID pattern is a regular expression that a whole ID must match, as
 %   in regexp. An empty pattern accepts any ID that is not empty. In JSON,
@@ -64,6 +70,7 @@ classdef Configuration
     properties (SetAccess = private)
         FilePath (1,1) string = ""            % File the setup was read from
         Name (1,1) string = ""                % Name of the setup
+        DataLoader (1,1) string = ""          % Function that loads the data of a session
         SubjectIdPattern (1,1) string = ""    % Pattern that subject IDs must match
         SessionIdPattern (1,1) string = ""    % Pattern that session IDs must match
         FovSizeAtZoomOne (1,2) double {mustBePositive, mustBeFinite} = [1, 1]  % Width and height of the field of view at zoom 1, in um
@@ -80,6 +87,7 @@ classdef Configuration
         % holds its value.
         FieldMap = {
             "Name",                                          "Name"
+            "DataLoader",                                    "DataLoader"
             ["Identifiers", "SubjectIdPattern"],             "SubjectIdPattern"
             ["Identifiers", "SessionIdPattern"],             "SessionIdPattern"
             ["Microscope", "FovSizeAtZoomOne"],              "FovSizeAtZoomOne"
