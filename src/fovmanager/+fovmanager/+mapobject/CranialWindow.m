@@ -696,6 +696,15 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
         % % % % Plot Functions
 
+        function imageName = getImageName(~)
+            imageName = 'Brain Surface Image';
+        end
+
+        function alphaData = getImageAlpha(obj, ~, alphaValue)
+            % The brain surface image is masked to the window.
+            alphaData = obj.brainSurfaceAlphaMap * alphaValue;
+        end
+
         function displayImage = getDisplayImage(obj)
         %getDisplayImage The brain surface image in the color mode to show
 
@@ -709,95 +718,6 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             end
         end
 
-        function updateImage(obj)
-
-            hIm = findobj(obj.guiHandle, 'Tag', 'Brain Surface Image');
-%             hEdge = findobj(obj.guiHandle, 'Tag', 'Window Outline');
-
-            displayIm = obj.getDisplayImage();
-
-            if obj.orientation.isMirroredX
-                displayIm = fliplr(displayIm);
-            end
-
-            if obj.orientation.isMirroredY
-                displayIm = flipud(displayIm);
-            end
-
-            imSize = size(displayIm);
-            if isa(hIm, 'matlab.graphics.primitive.Image')
-                alphaValue = median(hIm.AlphaData(:));
-            else
-                alphaValue = 0.5;
-            end
-
-            alphaData = obj.brainSurfaceAlphaMap * alphaValue;
-
-            xCoords = obj.edge(:, 1); yCoords = obj.edge(:, 2);
-            xLims = [min(xCoords), max(xCoords)];
-            yLims = [min(yCoords), max(yCoords)];
-
-            if obj.orientation.theta ~= 0
-
-                xExtent = uim.utility.range(xCoords); yExtent = uim.utility.range(yCoords);
-
-                % Make sure image is same aspect ratio as edge coords
-                % before rotating it... Otherwise it does not work to set
-                % the image x and y-limits as done below.
-                imAr = (xExtent/yExtent) / (imSize(2)/imSize(1));
-                if abs(imAr-1) > 0.01
-                    displayIm = imresize(displayIm, [imSize(1), imSize(2)*imAr]);
-                    alphaData = imresize(alphaData, [imSize(1), imSize(2)*imAr]);
-                end
-
-                % Specify corners coords, start upper left and go ccw
-                imCornersX = [-0.5, -0.5, 0.5, 0.5] .* xExtent;
-                imCornersY = [-0.5, 0.5, 0.5, -0.5] .* yExtent;
-
-                [theta, rho] = cart2pol(imCornersX, imCornersY);
-                theta = theta + deg2rad(obj.orientation.theta);
-
-                [imCornersX, imCornersY] = pol2cart(theta, rho);
-                imCornersX = imCornersX + obj.center(1);
-                imCornersY = imCornersY + obj.center(2);
-
-                xLims = [min(imCornersX), max(imCornersX)];
-                yLims = [min(imCornersY), max(imCornersY)];
-
-                displayIm = imrotate(displayIm, obj.orientation.theta, 'bicubic');
-                alphaData = imrotate(alphaData, obj.orientation.theta, 'bicubic');
-            end
-
-            if isempty(hIm)
-                hIm = image(displayIm, 'XData', xLims, 'YData', yLims);
-                hIm.AlphaData = alphaData;
-                hIm.Parent = obj.guiHandle;
-                hIm.Tag = 'Brain Surface Image';
-                hIm.PickableParts = 'none';
-                hIm.HitTest = 'off';
-                uistack(hIm, 'down') % Edge should stay on top for visibility
-
-                mTmp = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Show Brain Surface Image');
-                mTmp2 = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Set Image Transparency');
-
-                if ~isempty(mTmp)
-                    mTmp.Enable = 'on';
-                    mTmp.Text = 'Hide Brain Surface Image';
-                end
-
-                if ~isempty(mTmp2)
-                    mTmp2.Enable = 'on';
-                end
-
-            else
-                hIm.CData = displayIm;
-
-                hIm.XData = xLims;
-                hIm.YData = yLims;
-
-                hIm.AlphaData = alphaData;
-            end
-        end
     end
 
     methods (Static)

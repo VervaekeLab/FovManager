@@ -208,11 +208,6 @@ classdef FoV < fovmanager.mapobject.BaseObject
             obj.boundaryWidth = width;
         end
 
-        function hIm = showImage(obj)
-            hIm = obj.updateImage();
-            if ~nargout; clear hIm; end
-        end
-
 % % % % Methods for adding sessions to FoV
 
         function addSessionObject(obj, sessionObjects)
@@ -234,55 +229,8 @@ classdef FoV < fovmanager.mapobject.BaseObject
             obj.updateSessionContextSubmenu()
         end
 
-        function addSession(obj, sessionIDs)
-
-            % Request sessionID from user if no sessionID is provided.
-            if nargin < 2
-                answer = inputdlg('Enter one or more session IDs, separated by commas or spaces');
-                if isempty(answer); return; end
-                sessionIDs = fovmanager.utility.parseSessionIds(answer{1});
-            end
-
-            setup = fovmanager.setup.Configuration.current();
-            sessionObjects = struct('sessionID', {}, 'nRois', {}, 'depth', {}, 'fovImage', {});
-
-            % Add sessionID, fovImage, roiArray and depth to session struct
-            for i = 1:numel(sessionIDs)
-
-                % Skip session if it is already in the list
-                if obj.containsSession(sessionIDs{i})
-                    continue
-                end
-
-                % Skip session if its ID does not follow the setup's convention
-                if ~setup.isValidSessionId(sessionIDs{i})
-                    warning('Invalid sessionID; %s. Session not added.', sessionIDs{i});
-                    continue;
-                end
-
-                data = fovmanager.fileio.getdata(sessionIDs{i}, {'roiArray', 'fovDepth', 'fovImage'});
-                sessionObjects(end+1) = struct('sessionID', sessionIDs{i}, ...
-                    'nRois', numel(data.roiArray), 'depth', data.fovDepth, ...
-                    'fovImage', data.fovImage); %#ok<AGROW>
-            end
-
-            obj.addSessionObject(sessionObjects)
-        end
-
         function removeSession(obj, sessionIDs)
-
-            % Request sessionIDs from user if no sessionID is provided.
-            if nargin < 2
-                currentSessionIDs = {obj.listOfSessions.sessionID};
-
-                [IND, ~] = listdlg('ListString', currentSessionIDs, ...
-                                    'SelectionMode', 'multi', ...
-                                    'ListSize', [250, 200], ...
-                                    'Name', 'Select Sessions');
-
-                if isempty(IND); return; end
-                sessionIDs = currentSessionIDs(IND);
-            end
+        %removeSession Remove the sessions with the IDs sessionIDs from the FoV
 
             sessions = obj.getSessionRecords();
             sessions = sessions(ismember(getSessionIds(sessions), string(sessionIDs)));
@@ -321,7 +269,7 @@ classdef FoV < fovmanager.mapobject.BaseObject
                 % Skip for now...
 %                 obj.plotRois();
             else
-                mapCoords = getRoiMapCoordinates(obj, sInd);
+                mapCoords = obj.getRoiMapCoordinates(sessionID);
                 set(hRois, 'XData', mapCoords(:,1), 'YData', mapCoords(:,2))
             end
 
@@ -378,51 +326,21 @@ classdef FoV < fovmanager.mapobject.BaseObject
             end
         end
 
-        function mapCoords = getRoiMapCoordinates(obj, sInd, sId)
-
-            % Todo: consider doing inputs differently here. Its not very
-            % clean...
+        function mapCoords = getRoiMapCoordinates(obj, sessionId)
+        %getRoiMapCoordinates Map coordinates, in mm, of the ROIs of a session of the FoV
+        %
+        %   mapCoords = getRoiMapCoordinates(obj, sessionId) loads the ROIs
+        %   of the session with fovmanager.fileio.getrois, and places them
+        %   with the getRoiMapCoordinates method of the FoV's record. The
+        %   session is the one shown if sessionId is not given.
 
             if nargin < 2
-                sInd = find(strcmp({obj.listOfSessions.sessionID}, obj.currentSession));
+                sessionId = obj.currentSession;
             end
 
-            if nargin < 3
-                sId = obj.listOfSessions(sInd).sessionID;
-            end
-
-            roiArray = fovmanager.fileio.getrois(sId);
-
-            centerCoords = vertcat(roiArray.center);
-
-            % Normalize coordinates between 0 and 1
-            centerCoords = centerCoords ./ fliplr(roiArray(1).imagesize);
-
-            % Center coordinates on image center
-            centerCoords = centerCoords - [0.5, 0.5];
-
-            % Scale coordinates to have same units as image.
-            centerCoords = centerCoords .* [uim.utility.range(obj.edge(:,1)), uim.utility.range(obj.edge(:,2))];
-
-            % Mirror and rotate if necessary
-            if obj.orientation.isMirroredX
-                centerCoords(:, 1) = -1*centerCoords(:,1);
-            end
-
-            if obj.orientation.isMirroredY
-                centerCoords(:, 2) = -1*centerCoords(:,2);
-            end
-
-            if obj.orientation.theta ~= 0
-                [theta, rho] = cart2pol(centerCoords(:, 1), centerCoords(:, 2));
-                theta = theta - deg2rad(obj.orientation.theta);
-                [xCoords, yCoords] = pol2cart(theta, rho);
-            end
-
-            xCoords = xCoords + obj.center(1);
-            yCoords = yCoords + obj.center(2);
-
-            mapCoords = [xCoords, yCoords];
+            roiArray = fovmanager.fileio.getrois(sessionId);
+            mapCoords = obj.getRecord().getRoiMapCoordinates( ...
+                vertcat(roiArray.center), roiArray(1).imagesize);
         end
 
         function hRois = plotRois(obj)
@@ -524,6 +442,10 @@ classdef FoV < fovmanager.mapobject.BaseObject
     end
 
     methods (Access = protected)
+
+        function imageName = getImageName(~)
+            imageName = 'Fov Image';
+        end
 
         function [record, inventory] = createStandaloneRecord(~)
             inventory = fovmanager.mapobject.BaseObject.createStandaloneInventory();
