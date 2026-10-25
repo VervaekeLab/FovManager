@@ -346,7 +346,7 @@ classdef App < handle
             previousSettings = obj.settings;
             obj.settings.showGrayscaleImages = logical(str2double(answers{1}));
             obj.settings.showInjections = logical(str2double(answers{2}));
-            obj.settings.hemisphereToLabel = validatestring(answers{3}, {"left", "right"});
+            obj.settings.hemisphereToLabel = validatestring(answers{3}, {'left', 'right'});
             obj.settings.askBeforeDelete = logical(str2double(answers{4}));
             obj.saveSettings()
 
