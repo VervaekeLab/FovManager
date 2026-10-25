@@ -1877,6 +1877,11 @@ classdef App < handle
             fOr = obj.getFovOrientation();
             newFoV = fovmanager.mapobject.FoV(obj, fovCenter, fovSize/1000, 'orientation', fOr);
 
+            % Ask for the imaging depth, which gives the structure at that
+            % depth for atlases with a depth volume. Without an answer the
+            % FoV has no depth, which can be set later from its menu.
+            newFoV.setDepth()
+
             % NB: Can this be done easier?
             uistack(obj.textCoords, 'top')
         end
