@@ -444,8 +444,10 @@ classdef FoV < fovmanager.mapobject.BaseObject
                 centerCoords(:, 2) = -1*centerCoords(:,2);
             end
 
+            xCoords = centerCoords(:, 1);
+            yCoords = centerCoords(:, 2);
             if obj.orientation.theta ~= 0
-                [theta, rho] = cart2pol(centerCoords(:, 1), centerCoords(:, 2));
+                [theta, rho] = cart2pol(xCoords, yCoords);
                 theta = theta - deg2rad(obj.orientation.theta);
                 [xCoords, yCoords] = pol2cart(theta, rho);
             end
