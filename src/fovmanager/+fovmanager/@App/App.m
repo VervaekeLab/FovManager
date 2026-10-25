@@ -1525,10 +1525,13 @@ classdef App < handle
                     hbLabel = answer{2};
             end
 
-            % Dont accept anything but a 4 digit mouse ID
+            % Accept only IDs that follow the setup's convention.
             if ~isempty(mId)
-                if ~any(numel(mId) == [3,4]) || isnan(str2double(mId))
-                    obj.msgBox.displayMessage('Error: Mouse ID must consist of 4 numbers')
+                setup = fovmanager.setup.Configuration.current();
+                if ~setup.isValidSubjectId(mId)
+                    msg = sprintf('Error: Mouse ID "%s" does not match \nthe pattern %s of the setup "%s"', ...
+                        mId, setup.SubjectIdPattern, setup.Name);
+                    obj.msgBox.displayMessage(msg)
                     pause(2)
                     obj.msgBox.clearMessage()
                     mId = '';

@@ -82,6 +82,28 @@ classdef TestSetupConfiguration < matlab.unittest.TestCase
                 "fovmanager:setup:SetupFileNotFound");
         end
 
+        function subjectIdPatternMatchesTheWholeId(testCase)
+            filePath = testCase.writeSetupFile("rig.json", ...
+                '{"SchemaVersion": 1, "Identifiers": {"SubjectIdPattern": "\\d{3,4}"}}');
+            setup = fovmanager.setup.Configuration.fromFile(filePath);
+
+            testCase.verifyEqual(setup.SubjectIdPattern, "\d{3,4}");
+            testCase.verifyTrue(setup.isValidSubjectId("1234"));
+            testCase.verifyTrue(setup.isValidSubjectId("123"));
+            testCase.verifyFalse(setup.isValidSubjectId("12"));
+            testCase.verifyFalse(setup.isValidSubjectId("12345"));
+            testCase.verifyFalse(setup.isValidSubjectId("m1234"));
+            testCase.verifyFalse(setup.isValidSubjectId(""));
+        end
+
+        function emptyPatternAcceptsAnyIdThatIsNotEmpty(testCase)
+            setup = fovmanager.setup.Configuration.current();
+
+            testCase.verifyEqual(setup.SubjectIdPattern, "");
+            testCase.verifyTrue(setup.isValidSubjectId("rat-07"));
+            testCase.verifyFalse(setup.isValidSubjectId(""));
+        end
+
         function invalidFilesAreRejected(testCase)
             invalidFiles = {
                 "no version",     '{"Name": "rig"}'
