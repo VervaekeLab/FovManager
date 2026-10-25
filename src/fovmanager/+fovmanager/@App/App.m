@@ -1438,9 +1438,7 @@ classdef App < handle
             if any(~isValid)
                 msg = sprintf( ['%d/%d of the sessionIDs were not \n',...
                         'valid and will be ignored'], sum(~isValid), numel(isValid));
-                obj.msgBox.displayMessage(msg)
-                pause(2)
-                obj.msgBox.clearMessage()
+                obj.msgBox.displayMessage(msg, 2)
             end
 
             sessionIDs = sessionIDs(isValid);
@@ -1477,9 +1475,7 @@ classdef App < handle
                 if ~setup.isValidSubjectId(mId)
                     msg = sprintf('Error: Mouse ID "%s" does not match \nthe pattern %s of the setup "%s"', ...
                         mId, setup.SubjectIdPattern, setup.Name);
-                    obj.msgBox.displayMessage(msg)
-                    pause(2)
-                    obj.msgBox.clearMessage()
+                    obj.msgBox.displayMessage(msg, 2)
                     mId = '';
                     return
                 end
@@ -1526,10 +1522,8 @@ classdef App < handle
 
             mInd = obj.getCurrentMouseSelection();
             if mInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected');
-                pause(1);
-                obj.msgBox.clearMessage;
-                return;
+                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+                return
             end
 
             switch src.Text
@@ -1552,10 +1546,8 @@ classdef App < handle
         function deleteMouse(obj, ~, ~)
             mInd = obj.getCurrentMouseSelection();
             if mInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected');
-                pause(1);
-                obj.msgBox.clearMessage;
-                return;
+                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+                return
             end
 
             answer = questdlg('Are you sure? There is no way back...');
@@ -1573,8 +1565,8 @@ classdef App < handle
             currentMouseInd = obj.getCurrentMouseSelection();
 
             if currentMouseInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected');
-                pause(1); obj.msgBox.clearMessage; return;
+                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+                return
             end
 
             if isa(objectOrType, 'char')
@@ -1689,7 +1681,10 @@ classdef App < handle
         function addInjections(obj, hInjection)
 
             currentMouseInd = obj.getCurrentMouseSelection();
-            if currentMouseInd == 0; obj.msgBox.displayMessage('Hint: No mouse is selected'); pause(1); obj.msgBox.clearMessage; return; end
+            if currentMouseInd == 0
+                obj.msgBox.displayMessage('Hint: No mouse is selected', 1)
+                return
+            end
 
             if nargin < 2
                 hInjection = createInjectionSpots(obj);
