@@ -3,10 +3,6 @@ classdef InjectionSpot < fovmanager.mapobject.BaseObject
 %     injectionVolume in nanoliters
 %     r = nthroot(injectionVolume * 1e6 * 3/(4*pi), 3); r in um.
 
-properties (Constant, Transient)
-    virusGDocId = '1te_CKmnTH1naKTsiM0BYB0ivZ7mzZkFBiFj6EELgiqI'
-end
-
 properties
     name    % name of virus.
     color   % color of virus. will show on map and be saved in inventory
@@ -73,11 +69,8 @@ methods
 
     function fromStruct(obj, S)
 
-        % Keep this for now, because some spots might be saved with virusGDocId
-        % property. In general, i need some more tests in the fromStruct,
-        % to avoid setting properties that are discontinued, or like in this
-        % case, constant
-
+        % Injection spots saved by earlier versions have a virusGDocId
+        % field, which is not a property.
         fields = fieldnames(S);
         for i = 1:numel(fields)
             if strcmp(fields{i}, 'virusGDocId')
@@ -264,10 +257,6 @@ methods (Access = protected)
 end
 
 methods (Static)
-
-    function virusNames = retrieveVirusNames()
-        virusNames = cell(0, 1);
-    end
 
     function answers = requestVirusInfo()
         prompts = {'Enter Number of Injections', ...

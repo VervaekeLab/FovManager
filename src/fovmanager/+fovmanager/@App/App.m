@@ -1784,8 +1784,6 @@ classdef App < handle
             depth = answers{4};
             spread = str2double(answers{5});
 
-%             virusName = fovmanager.mapobject.InjectionSpot.requestVirusName();
-
             newInjections = fovmanager.mapobject.InjectionSpot.empty;
 
             for i = 1:nInjections
