@@ -2332,7 +2332,10 @@ classdef App < handle
                 objectZoomXLim = centerX + [-zF, zF] .* uim.utility.range(hTmp.XData);
                 objectZoomYLim = centerY + [-zF, zF] .* uim.utility.range(hTmp.YData);
 
-                if objectZoomYLim(1) < -9 || objectZoomYLim(2) > 7
+                % Reset instead of zooming to a view that extends beyond
+                % the map frame of the selected atlas.
+                mapLimits = obj.Atlas.getAxisLimits();
+                if objectZoomYLim(1) < mapLimits(3) || objectZoomYLim(2) > mapLimits(4)
                     obj.resetZoom(); return
                 end
 
