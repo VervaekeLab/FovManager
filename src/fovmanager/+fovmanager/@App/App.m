@@ -164,7 +164,9 @@ classdef App < handle
             end
 
             % Close figure
-            closereq
+            if isgraphics(obj.hFigure)
+                delete(obj.hFigure)
+            end
 
             % Delete obj
             delete(obj)
