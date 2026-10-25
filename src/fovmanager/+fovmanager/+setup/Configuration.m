@@ -1,0 +1,202 @@
+classdef Configuration
+%Configuration - Description of the experimental setup the FovManager is used with
+%   A setup is the equipment and the conventions of a lab: how the
+%   microscope orients its images, for example. It is described in a JSON
+%   file that can be shared by everyone who uses the same setup, and the
+%   preference SetupFile selects the file to use. Without one, the
+%   built-in resources/setups/default.json applies.
+%
+%   A setup file needs only the fields that differ from the default
+%   setup, and must state the version of the format it is written in:
+%
+%       {
+%           "SchemaVersion": 1,
+%           "Name": "Two-photon rig 1",
+%           "Microscope": {
+%               "ImageOrientation": {
+%                   "FlipHorizontal": false,
+%                   "FlipVertical": false,
+%                   "RotationAngle": -90
+%               }
+%           }
+%       }
+%
+%       Field                                  Property
+%       -------------------------------------  ----------------------------
+%       Name                                   Name
+%       Microscope.ImageOrientation
+%           .FlipHorizontal (logical)          ImageFlipHorizontal
+%           .FlipVertical (logical)            ImageFlipVertical
+%           .RotationAngle (degrees)           ImageRotationAngle
+%
+%   The image orientation is applied to new FoVs: their image is mirrored
+%   and rotated, and so is the outline of a non-square FoV.
+%
+%   Configuration methods:
+%       fromFile           - Read the setup described in a file
+%       current            - The setup selected with the SetupFile preference
+%       getDefaultFilePath - Path of the built-in default setup file
+%
+%   See also fovmanager.setpref, fovmanager.utility.Preferences
+
+    properties (SetAccess = private)
+        FilePath (1,1) string = ""            % File the setup was read from
+        Name (1,1) string = ""                % Name of the setup
+        ImageFlipHorizontal (1,1) logical = false  % Mirror new FoV images horizontally
+        ImageFlipVertical (1,1) logical = false    % Mirror new FoV images vertically
+        ImageRotationAngle (1,1) double {mustBeFinite} = 0  % Rotation of new FoV images, in degrees
+    end
+
+    properties (Constant, Hidden)
+        SchemaVersion = 1  % Version of the setup file format this class reads
+
+        % Each row is a field path in a setup file and the property that
+        % holds its value.
+        FieldMap = {
+            "Name",                                          "Name"
+            ["Microscope", "ImageOrientation", "FlipHorizontal"], "ImageFlipHorizontal"
+            ["Microscope", "ImageOrientation", "FlipVertical"],   "ImageFlipVertical"
+            ["Microscope", "ImageOrientation", "RotationAngle"],  "ImageRotationAngle"
+        }
+    end
+
+    methods (Static)
+        function obj = fromFile(filePath)
+        %fromFile - Read the setup described in a file
+        %   setup = fovmanager.setup.Configuration.fromFile(filePath) reads
+        %   the JSON setup file at filePath. A field the file leaves out
+        %   takes its value from the default setup. An unknown field, a
+        %   value of the wrong type, or a SchemaVersion other than the one
+        %   this class reads raises fovmanager:setup:InvalidSetupFile.
+
+            arguments
+                filePath (1,1) string {mustBeFile}
+            end
+
+            defaultFilePath = fovmanager.setup.Configuration.getDefaultFilePath();
+            setupData = readSetupFile(defaultFilePath);
+
+            if ~strcmp(filePath, defaultFilePath)
+                fileData = readSetupFile(filePath);
+                setupData = mergeSetupData(setupData, fileData, filePath, strings(1, 0));
+
+                % A setup without a name of its own is named after its file,
+                % rather than taking the name of the default setup.
+                if ~isfield(fileData, "Name")
+                    [~, setupData.Name] = fileparts(filePath);
+                end
+            end
+
+            obj = fovmanager.setup.Configuration();
+            obj.FilePath = filePath;
+
+            fieldMap = fovmanager.setup.Configuration.FieldMap;
+            for i = 1:height(fieldMap)
+                [fieldPath, propertyName] = fieldMap{i, :};
+                value = getFieldValue(setupData, fieldPath);
+                try
+                    % A typed property converts text to numbers by
+                    % character code, so the type is checked first.
+                    mustHaveTypeOf(value, obj.(propertyName))
+                    obj.(propertyName) = value;
+                catch ME
+                    error("fovmanager:setup:InvalidSetupFile", ...
+                        "The value of %s in the setup file ""%s"" is not valid: %s", ...
+                        strjoin(fieldPath, "."), filePath, ME.message)
+                end
+            end
+        end
+
+        function obj = current()
+        %current - The setup selected with the SetupFile preference
+        %   setup = fovmanager.setup.Configuration.current() reads the file
+        %   that the SetupFile preference names, or the default setup file
+        %   when the preference is empty. The file is read on every call,
+        %   so a change to it applies the next time the setup is used.
+
+            setupFile = fovmanager.getpref("SetupFile");
+            if setupFile == ""
+                setupFile = fovmanager.setup.Configuration.getDefaultFilePath();
+            elseif ~isfile(setupFile)
+                error("fovmanager:setup:SetupFileNotFound", ...
+                    "The setup file ""%s"" named by the SetupFile preference does not exist. " + ...
+                    "Set the preference to an existing file, or to """" for the default " + ...
+                    "setup, with fovmanager.setpref(SetupFile=...).", setupFile)
+            end
+            obj = fovmanager.setup.Configuration.fromFile(setupFile);
+        end
+
+        function filePath = getDefaultFilePath()
+        %getDefaultFilePath - Path of the built-in default setup file
+            toolboxFolder = fileparts(fovmanager.getPackageRoot());
+            filePath = string(fullfile(toolboxFolder, "resources", "setups", "default.json"));
+        end
+    end
+end
+
+function setupData = readSetupFile(filePath)
+% readSetupFile - The decoded contents of a setup file, with a checked version
+    try
+        setupData = jsondecode(fileread(filePath));
+    catch ME
+        error("fovmanager:setup:InvalidSetupFile", ...
+            "The setup file ""%s"" is not valid JSON: %s", filePath, ME.message)
+    end
+
+    schemaVersion = fovmanager.setup.Configuration.SchemaVersion;
+    if ~isstruct(setupData) || ~isfield(setupData, "SchemaVersion") ...
+            || ~isequal(setupData.SchemaVersion, schemaVersion)
+        error("fovmanager:setup:InvalidSetupFile", ...
+            "The setup file ""%s"" must have the field ""SchemaVersion"": %d.", ...
+            filePath, schemaVersion)
+    end
+end
+
+function setupData = mergeSetupData(setupData, overrides, filePath, parentPath)
+% mergeSetupData - The setup data with the fields of a setup file replaced
+    for fieldName = reshape(string(fieldnames(overrides)), 1, [])
+        fieldPath = [parentPath, fieldName];
+        if ~isfield(setupData, fieldName)
+            error("fovmanager:setup:InvalidSetupFile", ...
+                "The setup file ""%s"" has the unknown field %s. Valid fields here are: %s.", ...
+                filePath, strjoin(fieldPath, "."), strjoin(string(fieldnames(setupData)), ", "))
+        end
+
+        if isstruct(setupData.(fieldName)) && isstruct(overrides.(fieldName))
+            setupData.(fieldName) = mergeSetupData(setupData.(fieldName), ...
+                overrides.(fieldName), filePath, fieldPath);
+        elseif isstruct(setupData.(fieldName))
+            error("fovmanager:setup:InvalidSetupFile", ...
+                "The field %s in the setup file ""%s"" must be an object.", ...
+                strjoin(fieldPath, "."), filePath)
+        else
+            setupData.(fieldName) = overrides.(fieldName);
+        end
+    end
+end
+
+function mustHaveTypeOf(value, exampleValue)
+% mustHaveTypeOf - Validate that a decoded value is of the kind a property holds
+    if islogical(exampleValue)
+        isValid = islogical(value);
+        typeName = "true or false";
+    elseif isnumeric(exampleValue)
+        isValid = isnumeric(value);
+        typeName = "a number";
+    else
+        isValid = ischar(value) || isstring(value);
+        typeName = "text";
+    end
+
+    if ~isValid
+        error("fovmanager:setup:WrongValueType", "The value must be %s.", typeName)
+    end
+end
+
+function value = getFieldValue(setupData, fieldPath)
+% getFieldValue - The value at a field path of decoded setup data
+    value = setupData;
+    for fieldName = fieldPath
+        value = value.(fieldName);
+    end
+end
