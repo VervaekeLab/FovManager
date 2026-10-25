@@ -57,6 +57,19 @@ classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestLegacyPreferenc
             end
         end
 
+        function valueSetBeforeTheImportIsKept(testCase)
+            legacySettings = TestLegacyPreferences.getLegacyDefaultSettings();
+            legacySettings.defaultFilePath = '/data/old.mat';
+            TestLegacyPreferences.saveLegacyPreferences(atlasChoice='allen', ...
+                settings=legacySettings);
+            fovmanager.setpref(DefaultInventoryFile="/data/new.mat")
+
+            importedNames = fovmanager.internal.importLegacyPreferences();
+
+            testCase.verifyEqual(fovmanager.getpref("DefaultInventoryFile"), "/data/new.mat");
+            testCase.verifyEqual(importedNames, "Atlas");
+        end
+
         function importRunsOnce(testCase)
             TestLegacyPreferences.saveLegacyPreferences(atlasChoice='allen');
             fovmanager.internal.importLegacyPreferences();
