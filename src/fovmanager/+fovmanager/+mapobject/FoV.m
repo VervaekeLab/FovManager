@@ -257,6 +257,7 @@ classdef FoV < fovmanager.mapobject.BaseObject
             end
 
             currentSessionIDs = {obj.listOfSessions.sessionID};
+            setup = fovmanager.setup.Configuration.current();
 
             % Add sessionID, fovImage, roiArray and depth to session struct
             for i = 1:numel(sessionIDs)
@@ -266,8 +267,8 @@ classdef FoV < fovmanager.mapobject.BaseObject
                     continue
                 end
 
-                % Skip session if it is not a valid sessionID
-                if ~isequal(fovmanager.utility.strfindsid(sessionIDs{i}), sessionIDs{i})
+                % Skip session if its ID does not follow the setup's convention
+                if ~setup.isValidSessionId(sessionIDs{i})
                     warning('Invalid sessionID; %s. Session not added.', sessionIDs{i});
                     continue;
                 end

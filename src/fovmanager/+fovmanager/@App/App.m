@@ -1487,7 +1487,8 @@ classdef App < handle
 
             % Todo: Sort by valid string.
 
-            isValid = cellfun(@(sid) strcmp(fovmanager.utility.strfindsid(sid), sid), sessionIDs);
+            setup = fovmanager.setup.Configuration.current();
+            isValid = cellfun(@(sid) setup.isValidSessionId(sid), sessionIDs);
 
             if any(~isValid)
                 msg = sprintf( ['%d/%d of the sessionIDs were not \n',...

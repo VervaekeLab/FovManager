@@ -96,12 +96,30 @@ classdef TestSetupConfiguration < matlab.unittest.TestCase
             testCase.verifyFalse(setup.isValidSubjectId(""));
         end
 
+        function sessionIdPatternMatchesTheWholeId(testCase)
+            % The session ID formats of one lab, as alternatives.
+            filePath = testCase.writeSetupFile("rig.json", ['{"SchemaVersion": 1, ' ...
+                '"Identifiers": {"SessionIdPattern": ' ...
+                '"m\\d{4}-\\d{8}-\\d{4}-\\d{3}|m\\d{4}-\\d{8}-\\d{2}|m\\d{4}_\\d{8}_\\d{2}"}}']);
+            setup = fovmanager.setup.Configuration.fromFile(filePath);
+
+            testCase.verifyTrue(setup.isValidSessionId("m1234-20240131-01"));
+            testCase.verifyTrue(setup.isValidSessionId("m1234_20240131_01"));
+            testCase.verifyTrue(setup.isValidSessionId("m1234-20240131-1530-001"));
+            testCase.verifyFalse(setup.isValidSessionId("m1234-20240131-01-extra"));
+            testCase.verifyFalse(setup.isValidSessionId("session-1"));
+            testCase.verifyFalse(setup.isValidSessionId(""));
+        end
+
         function emptyPatternAcceptsAnyIdThatIsNotEmpty(testCase)
             setup = fovmanager.setup.Configuration.current();
 
             testCase.verifyEqual(setup.SubjectIdPattern, "");
             testCase.verifyTrue(setup.isValidSubjectId("rat-07"));
             testCase.verifyFalse(setup.isValidSubjectId(""));
+            testCase.verifyEqual(setup.SessionIdPattern, "");
+            testCase.verifyTrue(setup.isValidSessionId("session-1"));
+            testCase.verifyFalse(setup.isValidSessionId(""));
         end
 
         function invalidFilesAreRejected(testCase)

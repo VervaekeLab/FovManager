@@ -13,7 +13,8 @@ classdef Configuration
 %           "SchemaVersion": 1,
 %           "Name": "Two-photon rig 1",
 %           "Identifiers": {
-%               "SubjectIdPattern": "\\d{3,4}"
+%               "SubjectIdPattern": "\\d{3,4}",
+%               "SessionIdPattern": "m\\d{4}-\\d{8}-\\d{2}"
 %           },
 %           "Microscope": {
 %               "ImageOrientation": {
@@ -28,6 +29,7 @@ classdef Configuration
 %       -------------------------------------  ----------------------------
 %       Name                                   Name
 %       Identifiers.SubjectIdPattern           SubjectIdPattern
+%       Identifiers.SessionIdPattern           SessionIdPattern
 %       Microscope.ImageOrientation
 %           .FlipHorizontal (logical)          ImageFlipHorizontal
 %           .FlipVertical (logical)            ImageFlipVertical
@@ -43,6 +45,7 @@ classdef Configuration
 %
 %   Configuration methods:
 %       isValidSubjectId   - Whether an ID matches the subject ID pattern
+%       isValidSessionId   - Whether an ID matches the session ID pattern
 %       fromFile           - Read the setup described in a file
 %       current            - The setup selected with the SetupFile preference
 %       getDefaultFilePath - Path of the built-in default setup file
@@ -53,6 +56,7 @@ classdef Configuration
         FilePath (1,1) string = ""            % File the setup was read from
         Name (1,1) string = ""                % Name of the setup
         SubjectIdPattern (1,1) string = ""    % Pattern that subject IDs must match
+        SessionIdPattern (1,1) string = ""    % Pattern that session IDs must match
         ImageFlipHorizontal (1,1) logical = false  % Mirror new FoV images horizontally
         ImageFlipVertical (1,1) logical = false    % Mirror new FoV images vertically
         ImageRotationAngle (1,1) double {mustBeFinite} = 0  % Rotation of new FoV images, in degrees
@@ -66,6 +70,7 @@ classdef Configuration
         FieldMap = {
             "Name",                                          "Name"
             ["Identifiers", "SubjectIdPattern"],             "SubjectIdPattern"
+            ["Identifiers", "SessionIdPattern"],             "SessionIdPattern"
             ["Microscope", "ImageOrientation", "FlipHorizontal"], "ImageFlipHorizontal"
             ["Microscope", "ImageOrientation", "FlipVertical"],   "ImageFlipVertical"
             ["Microscope", "ImageOrientation", "RotationAngle"],  "ImageRotationAngle"
@@ -85,6 +90,20 @@ classdef Configuration
             end
 
             tf = matchesPattern(subjectId, obj.SubjectIdPattern);
+        end
+
+        function tf = isValidSessionId(obj, sessionId)
+        %isValidSessionId - Whether an ID matches the session ID pattern
+        %   tf = isValidSessionId(setup, sessionId) is true when sessionId
+        %   is not empty and, if the setup has a SessionIdPattern, the
+        %   whole ID matches it.
+
+            arguments
+                obj (1,1) fovmanager.setup.Configuration
+                sessionId (1,1) string
+            end
+
+            tf = matchesPattern(sessionId, obj.SessionIdPattern);
         end
     end
 
