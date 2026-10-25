@@ -1381,8 +1381,6 @@ classdef App < handle
                     if isempty(event.Modifier)
                         obj.saveCurrentDisplay()
                     end
-                case 'backspace'
-                    obj.selectedObject.delete()
 
                 case 'h'
                     if any(contains(event.Modifier, {'shift'}))
