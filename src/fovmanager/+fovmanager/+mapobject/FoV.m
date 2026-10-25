@@ -550,9 +550,14 @@ classdef FoV < fovmanager.mapobject.BaseObject
         end
 
         function value = readImage(obj)
-            % The image of the FoV, or of the session it shows.
-            obj.getRecord();
-            value = obj.Inventory.getFovImage(obj.Record);
+            % The image of the FoV, or of the session it shows. A FoV drawn
+            % without an inventory has only its own image.
+            record = obj.getRecord();
+            if isempty(obj.Inventory)
+                value = record.Image;
+            else
+                value = obj.Inventory.getFovImage(record);
+            end
         end
 
         function sessions = getSessionRecords(obj, sessionId)

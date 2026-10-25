@@ -357,7 +357,7 @@ classdef App < handle
 
         function initializeGuiSimple(obj)
 
-            [obj.hFigure, obj.hAxes] = fovmanager.App.showMap();
+            [obj.hFigure, obj.hAxes] = fovmanager.view.showMap(Atlas=obj.Atlas);
             obj.hFigure.Name = 'Cortex Dorsal Map';
             obj.hFigure.MenuBar             = 'none';
 
@@ -570,21 +570,12 @@ classdef App < handle
         function plotMap(obj)
         %plotMap Plot the dorsal surface map for the selected atlas
 
-            mapRegions = obj.Atlas.getDorsalRegions();
-            edgeColor = obj.Atlas.getRegionEdgeColor();
-
-            hold(obj.hAxes, 'on')
-
-            hRegions = plot(obj.hAxes, cat(1, mapRegions.Shape) );
-            set(hRegions, 'PickableParts', 'none', 'HitTest', 'off' )
-            set(hRegions, 'FaceAlpha', 1, 'EdgeColor', edgeColor, 'LineWidth', 0.5)
-            set(hRegions, {'FaceColor'}, {mapRegions.FaceColor}' )
-            set(hRegions, {'Tag'}, {mapRegions.Tag}' )
+            hRegions = fovmanager.view.plotAtlasMap(obj.hAxes, obj.Atlas);
             obj.hRegions = hRegions;
 
             % A region with an empty tag is the map boundary; keep a handle
             % so its color can be set with the appearance.
-            isBoundary = cellfun(@isempty, {mapRegions.Tag});
+            isBoundary = cellfun(@isempty, {hRegions.Tag});
             if any(isBoundary)
                 obj.hMapBoundary = hRegions(isBoundary);
             end
@@ -2607,7 +2598,8 @@ classdef App < handle
 
             if ~isempty(obj.mapObjects(mInd).Windows)
                 winH = findobj(obj.mapObjects(mInd).Windows(:).guiHandle, 'Tag', 'Window Outline');
-                obj.hBg = obj.makeMapOpaque(obj.hAxes, winH);
+                windowOutlines = arrayfun(@(h) [h.XData, h.YData], winH, 'UniformOutput', false);
+                obj.hBg = fovmanager.view.makeMapOpaque(obj.hAxes, windowOutlines);
             end
         end
 
@@ -2951,6 +2943,9 @@ classdef App < handle
         %       'ShowLabels' (logical)    : Show region text labels on the map
         %       'LabelHemisphere' (char)  : 'left' | 'right' Hemisphere to label
 
+            fovmanager.internal.warnDeprecated("fovmanager.App.showMap", ...
+                "fovmanager.view.showMap")
+
             def = struct(...
                 'Grayscale', false, ...
                 'ShowLabels', false, ...
@@ -3013,6 +3008,8 @@ classdef App < handle
         end
 
         function hWin = plotWindow(ax, sessionID, varargin)
+            fovmanager.internal.warnDeprecated("fovmanager.App.plotWindow", ...
+                "fovmanager.view.plotWindow with a window from the findSession method of fovmanager.Inventory")
 
             def = struct('MakeMapOpaque', false, 'Opaqueness', 0, 'ShowImage', false);
             opt = uim.utility.parseNameValue(def, varargin{:});
@@ -3034,6 +3031,8 @@ classdef App < handle
         end
 
         function h = plotFov(ax, sessionID, varargin)
+            fovmanager.internal.warnDeprecated("fovmanager.App.plotFov", ...
+                "fovmanager.view.plotFovs with FoVs from the findSession method of fovmanager.Inventory")
 
             def = struct('FovShape', 'square');
             opt = uim.utility.parseNameValue(def, varargin{:});
@@ -3074,36 +3073,11 @@ classdef App < handle
         end
 
         function hBg = makeMapOpaque(ax, winH, varargin)
+            fovmanager.internal.warnDeprecated("fovmanager.App.makeMapOpaque", ...
+                "fovmanager.view.makeMapOpaque")
 
-            origXLim = ax.XLim;
-            origYLim = ax.YLim;
-
-            ax.XLim = origXLim + uim.utility.range(origXLim) .* [-0.1, 0.1];
-            ax.YLim = origYLim + uim.utility.range(origYLim) .* [-0.1, 0.1];
-
-            imageVertices = [ax.XLim([1,1,2,2]); ax.YLim([2,1,1,2])];
-            imageVertices = imageVertices';
-
-            pgon = polyshape(imageVertices(:,1), imageVertices(:,2));
-
-            warning('off', 'MATLAB:polyshape:repairedBySimplify')
-
-            winCoordinates = arrayfun(@(w) [w.XData, w.YData], winH, 'uni', 0);
-
-            for i = 1:numel(winCoordinates)
-                winshape = polyshape(winCoordinates{i}(:,1), winCoordinates{i}(:,2));
-                pgon = subtract(pgon, winshape);
-            end
-
-            hBg = plot(ax, pgon, 'FaceColor', 'w', 'FaceAlpha', 0.4, 'EdgeColor', 'none');
-
-            warning('on', 'MATLAB:polyshape:repairedBySimplify')
-
-            ax.XLim = origXLim;
-            ax.YLim = origYLim;
-
-            ax.XLim = origXLim + uim.utility.range(origXLim) .* [-0.01, 0.01];
-            ax.YLim = origYLim + uim.utility.range(origYLim) .* [-0.01, 0.01];
+            windowOutlines = arrayfun(@(w) [w.XData, w.YData], winH, 'UniformOutput', false);
+            hBg = fovmanager.view.makeMapOpaque(ax, windowOutlines);
         end
     end
 
