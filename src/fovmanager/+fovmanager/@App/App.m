@@ -1203,20 +1203,17 @@ classdef App < handle
 
             if nargin < 3; action = 'add'; end
 
+            % The File menu gives each recent file an accelerator key from
+            % 1 to 9.
+            maxNumRecentFiles = 9;
+
             recentFiles = getpref('fovmanager', 'recentFiles');
+            recentFiles = recentFiles(~strcmp(recentFiles, newPath));
 
             if strcmp(action, 'add')
                 % Place current file at the beginning of list of recent files
-                if ~contains(recentFiles, newPath)
-                    recentFiles = cat(1, {newPath}, recentFiles(1:8));
-                else
-                    keep = ~contains(recentFiles, newPath);
-                    recentFiles = cat(1, {newPath}, recentFiles(keep));
-                end
-
-            elseif strcmp(action, 'remove')
-                keep = ~contains(recentFiles, newPath);
-                recentFiles = cat(1, recentFiles(keep), {});
+                recentFiles = cat(1, {newPath}, recentFiles(:));
+                recentFiles = recentFiles(1:min(end, maxNumRecentFiles));
             end
 
             setpref('fovmanager', 'recentFiles', recentFiles);
