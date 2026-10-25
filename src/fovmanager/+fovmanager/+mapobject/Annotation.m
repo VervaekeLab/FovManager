@@ -206,12 +206,48 @@ classdef Annotation < fovmanager.mapobject.BaseObject
     methods (Static)
 
         function S = interactiveDialog()
+        %interactiveDialog Ask the user for the properties of a new annotation
+        %   S = fovmanager.mapobject.Annotation.interactiveDialog() returns a
+        %   struct with the fields name, shape, color and radius (in
+        %   micrometers), or an empty struct if the user cancels. The
+        %   caller sets the center.
+
+            S = struct.empty;
 
             shapes = fovmanager.mapobject.Annotation.getShapes();
+            [shapeIndex, isSelected] = listdlg( ...
+                'PromptString', 'Select Annotation Shape:', ...
+                'SelectionMode', 'single', ...
+                'ListString', shapes.Alternatives, ...
+                'InitialValue', find(strcmp(shapes.Alternatives, shapes.Selection)), ...
+                'ListSize', [150, 75]);
+            if ~isSelected; return; end
 
-            S = struct('name', '', 'shape_', {shapes.Alternatives}, ...
-                'shape', shapes.Selection, 'color', 'k', 'radius', 0);
-            S = tools.editStruct(S);
+            prompts = {'Name', 'Color (e.g. k, r or red)', 'Radius (um)'};
+            answers = inputdlg(prompts, 'Add Annotation', 1, {'', 'k', ''});
+            if isempty(answers); return; end
+
+            color = strtrim(answers{2});
+            try
+                validatecolor(color);
+            catch ME
+                if ME.identifier == "MATLAB:graphics:validatecolor:InvalidColorString"
+                    errordlg(sprintf('"%s" is not a color name or short name.', color), ...
+                        'Invalid color')
+                    return
+                end
+                rethrow(ME)
+            end
+
+            radius = str2double(answers{3});
+            if isnan(radius) || radius <= 0
+                errordlg('The radius must be a positive number of micrometers.', ...
+                    'Invalid radius')
+                return
+            end
+
+            S = struct('name', answers{1}, 'shape', shapes.Alternatives{shapeIndex}, ...
+                'color', color, 'radius', radius);
         end
 
         function shapes = getShapes()
