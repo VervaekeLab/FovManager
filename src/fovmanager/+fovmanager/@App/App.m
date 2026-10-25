@@ -1189,8 +1189,11 @@ classdef App < handle
                 end
             end
 
-            % Set the mouse selection to "No Selection" (index 0)
+            % Set the mouse selection to "No Selection" (index 0). Each
+            % window was the selected object while its FoVs were added, so
+            % clear the selection too.
             obj.changeSelectedMouse(0)
+            obj.selectedObject = [];
             obj.isSaved = true;
 
             %obj.msgBox.clearMessage()
