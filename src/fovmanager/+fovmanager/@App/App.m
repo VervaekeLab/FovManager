@@ -175,12 +175,9 @@ classdef App < handle
         function onSettingsChanged(obj, fieldname, value)
            switch fieldname
                 case 'showGrayscaleImages'
-                    if value
-                        for i = 1:numel(obj.fovDatabase)
-                            hIm = findobj(obj.fovDatabase(i).Windows.guiHandle, 'Tag', 'Brain Surface Image');
-                            for j = 1:numel(hIm)
-                                hIm.CData = repmat(mean(hIm.CData, 3), 1, 1, 3);
-                            end
+                    for i = 1:numel(obj.fovDatabase)
+                        for j = 1:numel(obj.fovDatabase(i).Windows)
+                            obj.fovDatabase(i).Windows(j).setGrayscaleImage(value)
                         end
                     end
 
@@ -1707,6 +1704,11 @@ classdef App < handle
 
                 obj.fovDatabase(currentMouseInd).(dbField)(end+1) = hObject(i);
                 hObject(i).guiHandle.ButtonDownFcn = {@obj.selectObject, hObject(i)};
+
+                if isa(hObject(i), 'fovmanager.mapobject.CranialWindow') && ...
+                        obj.settings.showGrayscaleImages
+                    hObject(i).setGrayscaleImage(true)
+                end
 
                 clearFun = @(src,evt) cleanDatabase(obj, class(hObject(i)));
                 addlistener(hObject(i), 'ObjectBeingDestroyed', clearFun );
