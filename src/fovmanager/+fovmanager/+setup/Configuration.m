@@ -17,6 +17,8 @@ classdef Configuration
 %               "SessionIdPattern": "m\\d{4}-\\d{8}-\\d{2}"
 %           },
 %           "Microscope": {
+%               "FovSizeAtZoomOne": [1000, 1000],
+%               "ZoomFactors": [1, 1.5, 2, 3, 4],
 %               "ImageOrientation": {
 %                   "FlipHorizontal": false,
 %                   "FlipVertical": false,
@@ -30,6 +32,8 @@ classdef Configuration
 %       Name                                   Name
 %       Identifiers.SubjectIdPattern           SubjectIdPattern
 %       Identifiers.SessionIdPattern           SessionIdPattern
+%       Microscope.FovSizeAtZoomOne (um)       FovSizeAtZoomOne
+%       Microscope.ZoomFactors                 ZoomFactors
 %       Microscope.ImageOrientation
 %           .FlipHorizontal (logical)          ImageFlipHorizontal
 %           .FlipVertical (logical)            ImageFlipVertical
@@ -39,6 +43,11 @@ classdef Configuration
 %   in regexp. An empty pattern accepts any ID that is not empty. In JSON,
 %   a backslash in a pattern is written twice. regexp does not reject a
 %   malformed pattern, which then matches no ID.
+%
+%   FovSizeAtZoomOne is the width and height of the field of view at zoom
+%   factor 1, in micrometers; one number gives a square field of view. The
+%   size at another zoom factor is this size divided by the factor.
+%   ZoomFactors are the factors offered when a FoV is added.
 %
 %   The image orientation is applied to new FoVs: their image is mirrored
 %   and rotated, and so is the outline of a non-square FoV.
@@ -57,6 +66,8 @@ classdef Configuration
         Name (1,1) string = ""                % Name of the setup
         SubjectIdPattern (1,1) string = ""    % Pattern that subject IDs must match
         SessionIdPattern (1,1) string = ""    % Pattern that session IDs must match
+        FovSizeAtZoomOne (1,2) double {mustBePositive, mustBeFinite} = [1, 1]  % Width and height of the field of view at zoom 1, in um
+        ZoomFactors (1,:) double {mustBeNonempty, mustBePositive, mustBeFinite} = 1  % Zoom factors offered for a new FoV
         ImageFlipHorizontal (1,1) logical = false  % Mirror new FoV images horizontally
         ImageFlipVertical (1,1) logical = false    % Mirror new FoV images vertically
         ImageRotationAngle (1,1) double {mustBeFinite} = 0  % Rotation of new FoV images, in degrees
@@ -71,6 +82,8 @@ classdef Configuration
             "Name",                                          "Name"
             ["Identifiers", "SubjectIdPattern"],             "SubjectIdPattern"
             ["Identifiers", "SessionIdPattern"],             "SessionIdPattern"
+            ["Microscope", "FovSizeAtZoomOne"],              "FovSizeAtZoomOne"
+            ["Microscope", "ZoomFactors"],                   "ZoomFactors"
             ["Microscope", "ImageOrientation", "FlipHorizontal"], "ImageFlipHorizontal"
             ["Microscope", "ImageOrientation", "FlipVertical"],   "ImageFlipVertical"
             ["Microscope", "ImageOrientation", "RotationAngle"],  "ImageRotationAngle"
