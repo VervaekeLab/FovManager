@@ -613,10 +613,18 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
                     % The data loader gives the size of the session's FoV
                     % in mm, as Create FoV from session reads it.
+                    sessionID = strtrim(answer{1});
                     try
-                        data = fovmanager.fileio.getdata(strtrim(answer{1}), "fovSize");
+                        data = fovmanager.fileio.getdata(sessionID, "fovSize");
                     catch ME
                         errordlg(ME.message, 'Could not read the FoV size')
+                        return
+                    end
+
+                    % Without a size, the zoom factor below is undefined.
+                    if ~isfield(data, 'fovSize') || isempty(data.fovSize)
+                        errordlg(sprintf('The data loader gave no FoV size for session %s.', ...
+                            sessionID), 'Could not read the FoV size')
                         return
                     end
                     fovSize = data.fovSize * 1000;
