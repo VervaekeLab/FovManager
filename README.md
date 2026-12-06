@@ -21,7 +21,7 @@ app = fovmanager.App();
 To plot a map without the app, for a figure:
 
 ```matlab
-fovmanager.App.showMap(ShowLabels=true)
+fovmanager.App.showMap()
 ```
 
 ## Relation to NANSEN
