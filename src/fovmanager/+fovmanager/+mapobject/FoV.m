@@ -608,26 +608,33 @@ classdef FoV < fovmanager.mapobject.BaseObject
             % Find zoomfactor based on choice
             switch choice
                 case 'Read from Session...'
-                    answer = inputdlg('Enter the ID of a session to read the FoV size from');
-                    if isempty(answer) || strtrim(answer{1}) == ""; return; end
-
-                    % The data loader gives the size of the session's FoV
-                    % in mm, as Create FoV from session reads it.
+                    answer = inputdlg("Enter the ID of a session to read the FoV size from");
+                    if isempty(answer)
+                        return
+                    end
                     sessionID = strtrim(answer{1});
+                    if isempty(sessionID)
+                        return
+                    end
+
                     try
                         data = fovmanager.fileio.getdata(sessionID, "fovSize");
                     catch ME
-                        errordlg(ME.message, 'Could not read the FoV size')
+                        errordlg(ME.message, "Could not read the FoV size")
                         return
                     end
 
                     % Without a size, the zoom factor below is undefined.
                     if isempty(data.fovSize)
-                        errordlg(sprintf('The data loader gave no FoV size for session %s.', ...
-                            sessionID), 'Could not read the FoV size')
+                        errordlg(sprintf("The data loader gave no FoV size for session %s.", ...
+                            sessionID), "Could not read the FoV size")
                         return
                     end
-                    fovSize = data.fovSize * 1000;
+
+                    % The data loader gives the FoV size in mm.
+                    micrometersPerMillimeter = 1000;
+                    fovSize = data.fovSize * micrometersPerMillimeter;
+
                 case 'Other Zoom'
                     input = inputdlg('Enter Zoom Factor');
                     if isempty(input); return; end
