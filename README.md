@@ -2,7 +2,9 @@
 
 MATLAB app for registering cranial implants, injection spots and imaging fields of view (and RoIs) in atlas coordinates, on a map of the dorsal surface of the cortex.
 
-Fields of view are placed in bregma-relative millimeters, so the same recording can be read against more than one atlas. The bundled atlases are the Paxinos dorsal cortical surface map, the Allen Mouse CCF and the Waxholm SD rat, selected from the Atlas menu and switchable while the app is running.
+Positions are coordinates in millimeters on the map of the selected atlas. The bundled atlases are the Paxinos dorsal cortical surface map, the Allen Mouse CCF and the Waxholm SD rat. The origin of the Paxinos and Allen maps is bregma. The origin of the Waxholm rat map is a placeholder, not a verified bregma position: `fovmanager.utility.atlas.buildWaxholmDorsalMap` puts the midline at the center of the atlas volume and AP = 0 near the centroid of the cortex.
+
+The atlas is selected from the Atlas menu and can be changed while the app is running. `App.switchAtlas` redraws the map and leaves the placed objects at their coordinates; it does not convert coordinates between atlases. The info text of a field of view (`FoV.getInfoText`) gives the region at the center of the field of view in the selected atlas.
 
 ## Requirements
 
