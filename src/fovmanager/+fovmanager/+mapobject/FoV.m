@@ -622,7 +622,7 @@ classdef FoV < fovmanager.mapobject.BaseObject
                     end
 
                     % Without a size, the zoom factor below is undefined.
-                    if ~isfield(data, 'fovSize') || isempty(data.fovSize)
+                    if isempty(data.fovSize)
                         errordlg(sprintf('The data loader gave no FoV size for session %s.', ...
                             sessionID), 'Could not read the FoV size')
                         return
