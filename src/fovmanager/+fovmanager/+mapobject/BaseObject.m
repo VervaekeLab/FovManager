@@ -492,7 +492,6 @@ classdef (Abstract) BaseObject < handle
                 hIm.YData = yLims;
 
                 hIm.AlphaData = alphaData;
-                hIm.Visible = 'on';
             end
 
             % Replace context menu text
