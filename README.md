@@ -28,6 +28,16 @@ To plot a map without the app, for a figure:
 fovmanager.App.showMap()
 ```
 
+## Session data
+
+Sessions and RoIs are loaded through a data loader, and this repository does not contain one. Set it with `fovmanager.fileio.setDataLoader` before using the menu items "Create FoV from session", "Add Session to FoV" and "Show Rois":
+
+```matlab
+fovmanager.fileio.setDataLoader(@loadSessionData)
+```
+
+The loader is called as `data = loadSessionData(sessionID, dataNames)`, where `sessionID` is a string scalar and `dataNames` is a string array, and must return a struct with one field for each name in `dataNames`. The app requests the names `fovImage`, `roiArray`, `fovDepth` and `fovSize`. `setDataLoader` stores the loader for the current MATLAB session only. Until it has been called, `fovmanager.fileio.getdata` raises the error `fovmanager:fileio:DataLoaderNotConfigured`.
+
 ## Relation to NANSEN
 
 FovManager began as one of the apps in [NANSEN](https://github.com/VervaekeLab/NANSEN) and was extracted into this repository as a standalone toolbox. NANSEN continues to ship it as a dependency of the two-photon module, so the app is still available from a NANSEN installation; this repository is where it is developed.
