@@ -7,9 +7,9 @@ function configureMapAxes(hAxes, atlas)
 %   coordinates off the map.
 %
 %   The unzoomed limits are also stored as the XLimOrig and YLimOrig axes
-%   appdata. Zoom and pan measure against that frame rather than the
-%   current limits, as does the region label placement in
-%   fovmanager.utility.atlas.showBrainMapLabels.
+%   appdata. fovmanager.utility.atlas.showBrainMapLabels reads them to
+%   place the region labels in the frame of the whole map, whatever the
+%   axes limits are when it runs.
 
     arguments
         hAxes (1,1) matlab.graphics.axis.Axes
