@@ -69,10 +69,10 @@ methods
 
     function fromStruct(obj, S)
 
-        % Injection spots saved by earlier versions have a virusGDocId
-        % field, which is not a property.
         fields = fieldnames(S);
         for i = 1:numel(fields)
+            % A virusGDocId field is skipped: it is not a property, so
+            % assigning it would fail.
             if strcmp(fields{i}, 'virusGDocId')
                 continue
             end
