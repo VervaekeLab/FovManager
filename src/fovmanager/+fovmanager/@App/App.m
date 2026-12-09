@@ -2971,7 +2971,7 @@ classdef App < handle
             helpfig.Color = S.FigureBackgroundColor;
             helpfig.MenuBar = 'none';
             helpfig.NumberTitle = 'off';
-            helpfig.Name = 'Help for fovmanager';
+            helpfig.Name = 'Help for FovManager';
 
             % Create an axes to plot text in
             ax = axes('Parent', helpfig, 'Position', [0,0,1,1]);
@@ -3045,6 +3045,7 @@ classdef App < handle
         end
 
         function openWiki()
+        % openWiki - Open the FovManager repository on GitHub in the system browser
             web('https://github.com/VervaekeLab/FovManager', '-browser')
         end
 
