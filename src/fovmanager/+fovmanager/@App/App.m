@@ -2835,53 +2835,12 @@ classdef App < handle
             if isempty(allFovs); return; end
 
             atlas = fovmanager.atlas.Atlas.current();
-            mapRegions = atlas.getDorsalRegions();
-
-            % A region with an empty tag is the map boundary rather than a
-            % cortical area, so it can not label a FoV.
-            mapRegions(cellfun(@isempty, {mapRegions.Tag})) = [];
-
-            limits = atlas.getAxisLimits();
-            xMin = limits(1);
-            yMin = limits(3);
-            xRange = uim.utility.range(limits(1:2));
-            yRange = uim.utility.range(limits(3:4));
-            m = 100;
 
             for iSession = 1:numSessions
 
                 thisFov = allFovs(iSession);
 
-                % Make masks to find overlap
-                fovX = (thisFov.edge(:,1) - xMin) .* 100;
-                fovY = (thisFov.edge(:,2) - yMin) .* 100;
-                fovMask = poly2mask(fovX, fovY, yRange*m, xRange*m);
-                fovArea = bwarea(fovMask);
-
-                overlap = zeros(numel(mapRegions), 1);
-
-                for i = 1:numel(mapRegions)
-                    % Find center of mass for placement of text.
-                   edge = mapRegions(i).Shape.Vertices;
-                   x = (edge(:,1) - xMin)*m;
-                   y = (edge(:,2) - yMin)*m;
-
-                   x(isnan(x))=[];
-                   y(isnan(y))=[];
-
-                   BW = poly2mask(x, y, yRange*m, xRange*m);
-
-                   overlap(i) = bwarea(BW & fovMask) / fovArea;
-                end
-
-                [sorted, sInds] = sort(overlap, 'descend');
-
-                keep = sorted > 0.1;
-
-                sInds = sInds(keep);
-                if numel(sInds) > 2; sInds = sInds(1:2); end
-
-                areaLabels = {mapRegions(sInds).Tag};
+                areaLabels = fovmanager.App.getFovRegionNames(thisFov.edge, atlas);
 
                 thisFovLabel = strjoin(areaLabels, ' - ');
                 thisFovLabel = sprintf('%s (AP: %.2fmm, ML: %.2fmm)', thisFovLabel, thisFov.center(2), thisFov.center(1));
@@ -2895,6 +2854,66 @@ classdef App < handle
             if numSessions == 1
                 fovLabel = fovLabel{1};
             end
+        end
+
+        function regionNames = getFovRegionNames(fovEdge, atlas)
+        %getFovRegionNames Names of the atlas regions a FoV mainly covers
+        %
+        %   regionNames = fovmanager.App.getFovRegionNames(fovEdge, atlas)
+        %   returns the names of the regions of atlas' dorsal map that each
+        %   hold more than 10 % of the area inside fovEdge, as a string row
+        %   vector with the largest share first and at most two names.
+        %   fovEdge is an N-by-2 array of [x, y] map coordinates in mm.
+        %   regionNames is empty when no region holds that share.
+
+            arguments
+                fovEdge (:,2) double
+                atlas (1,1) fovmanager.atlas.Atlas
+            end
+
+            minAreaFraction = 0.1;
+            maxNumNames = 2;
+            pixelsPerMm = 100;
+
+            mapRegions = atlas.getDorsalRegions();
+
+            % A region with an empty tag is the map boundary rather than a
+            % cortical area, so it can not label a FoV.
+            mapRegions(cellfun(@isempty, {mapRegions.Tag})) = [];
+
+            limits = atlas.getAxisLimits();
+            xMin = limits(1);
+            yMin = limits(3);
+            numColumns = uim.utility.range(limits(1:2))*pixelsPerMm;
+            numRows = uim.utility.range(limits(3:4))*pixelsPerMm;
+
+            % Make masks to find overlap
+            fovX = (fovEdge(:,1) - xMin)*pixelsPerMm;
+            fovY = (fovEdge(:,2) - yMin)*pixelsPerMm;
+            fovMask = poly2mask(fovX, fovY, numRows, numColumns);
+            fovArea = bwarea(fovMask);
+
+            overlap = zeros(numel(mapRegions), 1);
+
+            for i = 1:numel(mapRegions)
+                vertices = mapRegions(i).Shape.Vertices;
+                x = (vertices(:,1) - xMin)*pixelsPerMm;
+                y = (vertices(:,2) - yMin)*pixelsPerMm;
+
+                x(isnan(x)) = [];
+                y(isnan(y)) = [];
+
+                regionMask = poly2mask(x, y, numRows, numColumns);
+
+                overlap(i) = bwarea(regionMask & fovMask) / fovArea;
+            end
+
+            [sorted, sInds] = sort(overlap, 'descend');
+
+            sInds = sInds(sorted > minAreaFraction);
+            sInds = sInds(1:min(numel(sInds), maxNumNames));
+
+            regionNames = string({mapRegions(sInds).Tag});
         end
 
         function thisWindow = getWindow(sessionID, varargin)
