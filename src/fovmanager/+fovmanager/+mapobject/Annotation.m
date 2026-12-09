@@ -234,7 +234,8 @@ classdef Annotation < fovmanager.mapobject.BaseObject
                 validatecolor(color);
             catch ME
                 if ME.identifier == "MATLAB:graphics:validatecolor:InvalidColorString"
-                    errordlg(sprintf('"%s" is not a color name or short name.', color), ...
+                    errordlg(sprintf(['"%s" is not a color. Enter a color name (red), a short name (r), ' ...
+                        'a hexadecimal code (#FF0000) or an RGB triplet (1 0 0).'], color), ...
                         'Invalid color')
                     return
                 end
