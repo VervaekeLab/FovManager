@@ -16,13 +16,14 @@ function roiArray = getrois(source)
     end
 
     if isfile(source)
-        loadedData = load(source);
-        if ~isfield(loadedData, "roiArray")
+        variableNames = who("-file", source);
+        if ~ismember("roiArray", variableNames)
             error("fovmanager:fileio:MissingRoiArray", ...
                 "The MAT-file ""%s"" does not contain a variable named roiArray. " + ...
                 "To read ROIs saved in another layout, configure a data loader " + ...
                 "with fovmanager.fileio.setDataLoader and pass a session ID.", source)
         end
+        loadedData = load(source, "roiArray");
         roiArray = loadedData.roiArray;
         return
     end
