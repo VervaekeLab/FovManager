@@ -70,10 +70,10 @@ classdef (Abstract) BaseObject < handle
 
             if nargin < 2; keyword = ''; end
 
-            % Callers build graphics tags by concatenating the name with
-            % char vectors, which requires a char name.
             switch keyword
                 case {'class', ''}
+                    % Callers build graphics tags by concatenating the name
+                    % with char vectors, which requires a char name.
                     displayName = char(fovmanager.utility.varname2label(class(obj)));
             end
         end
