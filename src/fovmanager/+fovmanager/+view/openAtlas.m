@@ -5,10 +5,13 @@ function hFigure = openAtlas(atlasName, options)
 %   figure handle
 %
 %   Only the Paxinos map is distributed as a saved figure. It is the source
-%   the Paxinos region polyshapes and region index map are generated from,
-%   so this function serves the build functions in
-%   fovmanager.utility.atlas. Maps drawn for display are built from region
-%   polyshapes through fovmanager.atlas.Atlas, which covers every atlas.
+%   the Paxinos region polyshapes and region index map are generated from.
+%   The callers are in fovmanager.utility.atlas: saveRegionsAsPolyshapes
+%   and createRegionIndexMap generate those files from the figure,
+%   tagBrainMap sets the region tags in it, and showBrainMapLabels labels
+%   it when called without axes. Maps drawn for display are built from
+%   region polyshapes through fovmanager.atlas.Atlas, which covers every
+%   atlas.
 %
 %   See also fovmanager.view.plotDorsalMap, fovmanager.atlas.Atlas
 
