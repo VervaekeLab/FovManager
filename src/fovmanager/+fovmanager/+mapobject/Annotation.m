@@ -209,8 +209,10 @@ classdef Annotation < fovmanager.mapobject.BaseObject
         %interactiveDialog Ask the user for the properties of a new annotation
         %   S = fovmanager.mapobject.Annotation.interactiveDialog() returns a
         %   struct with the fields name, shape, color and radius (in
-        %   micrometers), or an empty struct if the user cancels. The
-        %   caller sets the center.
+        %   micrometers). It returns an empty struct if the user cancels
+        %   either dialog, or after an error dialog for a color that
+        %   validatecolor rejects or a radius that is not a positive number.
+        %   The caller sets the center.
 
             S = struct.empty;
 
