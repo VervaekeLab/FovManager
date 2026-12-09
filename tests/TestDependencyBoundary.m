@@ -36,10 +36,10 @@ classdef TestDependencyBoundary < matlab.unittest.TestCase
                 filePath = fullfile(sourceFiles(i).folder, sourceFiles(i).name);
                 sourceText = string(fileread(filePath));
 
-                for pattern = forbiddenPatterns'
-                    if ~isempty(regexp(sourceText, pattern, "once"))
+                for expression = forbiddenPatterns'
+                    if ~isempty(regexp(sourceText, expression, "once"))
                         relativePath = erase(string(filePath), sourceRoot + filesep);
-                        violations(end+1, 1) = relativePath + " -> " + pattern; %#ok<AGROW>
+                        violations(end+1, 1) = relativePath + " -> " + expression; %#ok<AGROW>
                     end
                 end
             end
@@ -52,10 +52,10 @@ classdef TestDependencyBoundary < matlab.unittest.TestCase
             forbiddenReferences = TestDependencyBoundary.ForbiddenReferences;
 
             for i = 1:height(forbiddenReferences)
-                pattern = forbiddenReferences(i, 1);
+                expression = forbiddenReferences(i, 1);
                 example = forbiddenReferences(i, 2);
-                testCase.verifyNotEmpty(regexp(example, pattern, "once"), ...
-                    sprintf("The pattern ""%s"" does not match ""%s"".", pattern, example));
+                testCase.verifyNotEmpty(regexp(example, expression, "once"), ...
+                    sprintf("The pattern ""%s"" does not match ""%s"".", expression, example));
             end
         end
     end
