@@ -33,7 +33,7 @@ classdef TestCoreServices < matlab.unittest.TestCase
         end
 
         function roiArrayIsReadFromMatFile(testCase)
-            filePath = TestCoreServices.saveTemporaryMatFile(testCase, ...
+            filePath = testCase.saveTemporaryMatFile( ...
                 struct("roiArray", struct("center", {[1, 2], [3, 4]})));
 
             roiArray = fovmanager.fileio.getrois(filePath);
@@ -44,7 +44,7 @@ classdef TestCoreServices < matlab.unittest.TestCase
 
         function sDataLayoutMatFileRaisesMissingRoiArray(testCase)
             sData = struct("imdata", struct("roiArray", struct("center", [1, 2])));
-            filePath = TestCoreServices.saveTemporaryMatFile(testCase, struct("sData", sData));
+            filePath = testCase.saveTemporaryMatFile(struct("sData", sData));
 
             testCase.verifyError(@() fovmanager.fileio.getrois(filePath), ...
                 "fovmanager:fileio:MissingRoiArray");
@@ -72,14 +72,16 @@ classdef TestCoreServices < matlab.unittest.TestCase
         end
     end
 
-    methods (Static, Access = private)
+    methods (Access = private)
         function filePath = saveTemporaryMatFile(testCase, variables)
             folderFixture = testCase.applyFixture( ...
                 matlab.unittest.fixtures.TemporaryFolderFixture);
             filePath = fullfile(folderFixture.Folder, "rois.mat");
             save(filePath, "-struct", "variables")
         end
+    end
 
+    methods (Static, Access = private)
         function data = loadSessionData(sessionID, requestedNames)
             arguments
                 sessionID (1,1) string
