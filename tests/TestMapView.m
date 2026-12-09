@@ -146,19 +146,14 @@ classdef TestMapView < matlab.unittest.TestCase
 
         function useAtlasChoice(testCase, name)
         %useAtlasChoice Set the atlas preference for one test.
-            originalChoice = '';
             if ispref("fovmanager", "atlasChoice")
                 originalChoice = getpref("fovmanager", "atlasChoice");
+                testCase.addTeardown(@setpref, "fovmanager", "atlasChoice", originalChoice);
+            else
+                testCase.addTeardown(@rmpref, "fovmanager", "atlasChoice");
             end
-            testCase.addTeardown(@() restoreChoice(originalChoice));
 
             setpref("fovmanager", "atlasChoice", char(name))
-
-            function restoreChoice(choice)
-                if ~isempty(choice)
-                    setpref("fovmanager", "atlasChoice", choice)
-                end
-            end
         end
     end
 end
