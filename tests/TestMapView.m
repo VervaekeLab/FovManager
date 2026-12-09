@@ -90,6 +90,21 @@ classdef TestMapView < matlab.unittest.TestCase
             testCase.verifySameHandle(fig, ancestor(axIn, "figure"));
             testCase.verifyNotEmpty(findobj(axIn, "Type", "Polygon"));
         end
+
+        function showMapLabelsThePaxinosRegions(testCase)
+            testCase.assertUiMechanicsAvailable()
+            atlas = fovmanager.atlas.Atlas.fromName("paxinos");
+
+            ax = testCase.createAxes();
+            fovmanager.App.showMap(ax, "Atlas", "paxinos", "ShowLabels", true);
+
+            % Each Paxinos area is one region per hemisphere and one
+            % hemisphere is labelled, so every area name appears once.
+            regionTags = string({atlas.getDorsalRegions().Tag});
+            areaNames = unique(regionTags(regionTags ~= ""));
+            hLabels = findobj(ax, "Type", "Text");
+            testCase.verifyEqual(sort(string({hLabels.String})), areaNames);
+        end
     end
 
     methods (Access = private)
