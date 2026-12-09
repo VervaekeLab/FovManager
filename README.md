@@ -14,11 +14,13 @@ The atlas is selected from the Atlas menu and can be changed while the app is ru
 
 ## Getting started
 
-Add `src/fovmanager` to the MATLAB path, then open the app:
+Add `src/fovmanager` of this repository and `src/uim` of ui-mechanics-matlab to the MATLAB path, then open the app:
 
 ```matlab
 app = fovmanager.App();
 ```
+
+If NANSEN is also on the path, both folders have to come before NANSEN's folders. NANSEN's `code/graphics` holds an older package that is also named `uim`, and `fovmanager.App()` raises an error in `App.addToolbar` when that package comes first. NANSEN's `code/apps` holds an older `fovmanager` package, and `fovmanager.App` resolves to that copy when `code/apps` comes first.
 
 To plot a map without the app, for a figure:
 
@@ -32,8 +34,10 @@ FovManager began as one of the apps in [NANSEN](https://github.com/VervaekeLab/N
 
 ## Tests
 
+Run the tests with the root folder of the repository as the current folder, because `"tests"` is a folder name relative to the current folder:
+
 ```matlab
 runtests("tests")
 ```
 
-The tests need ui-mechanics-matlab on the path ahead of any other `uim` namespace.
+The test classes add `src/fovmanager` to the path themselves. `TestFovDepth` also needs `src/uim` of ui-mechanics-matlab on the path, for `uim.utility.findProperties`. Its position relative to NANSEN's folders does not matter, because NANSEN's `uim` package has no function of that name.
