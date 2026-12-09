@@ -618,22 +618,11 @@ classdef FoV < fovmanager.mapobject.BaseObject
                     end
 
                     try
-                        data = fovmanager.fileio.getdata(sessionID, "fovSize");
+                        fovSize = fovmanager.mapobject.FoV.readSizeFromSession(sessionID);
                     catch ME
                         errordlg(ME.message, "Could not read the FoV size")
                         return
                     end
-
-                    % Without a size, the zoom factor below is undefined.
-                    if isempty(data.fovSize)
-                        errordlg(sprintf("The data loader gave no FoV size for session %s.", ...
-                            sessionID), "Could not read the FoV size")
-                        return
-                    end
-
-                    % The data loader gives the FoV size in mm.
-                    micrometersPerMillimeter = 1000;
-                    fovSize = data.fovSize * micrometersPerMillimeter;
 
                 case 'Other Zoom'
                     input = inputdlg('Enter Zoom Factor');
@@ -651,6 +640,32 @@ classdef FoV < fovmanager.mapobject.BaseObject
                 % Calculate Fov size
                 fovSize = 1000 / zoomFactor; % in micrometer
             end
+        end
+
+        function fovSize = readSizeFromSession(sessionID)
+            %readSizeFromSession Read the FoV size of a session in micrometers.
+            %
+            %   fovSize = fovmanager.mapobject.FoV.readSizeFromSession(sessionID)
+            %   loads the "fovSize" data of the session with
+            %   fovmanager.fileio.getdata and returns it in micrometers.
+            %
+            %   Raises fovmanager:mapobject:EmptyFovSize when the data
+            %   loader returns an empty fovSize. Errors raised by
+            %   fovmanager.fileio.getdata are not caught.
+
+            arguments
+                sessionID (1,1) string
+            end
+
+            data = fovmanager.fileio.getdata(sessionID, "fovSize");
+            if isempty(data.fovSize)
+                error("fovmanager:mapobject:EmptyFovSize", ...
+                    "The data loader gave no FoV size for session %s.", sessionID)
+            end
+
+            % The data loader gives the FoV size in mm.
+            micrometersPerMillimeter = 1000;
+            fovSize = data.fovSize * micrometersPerMillimeter;
         end
     end
 end
