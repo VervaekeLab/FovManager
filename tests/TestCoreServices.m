@@ -42,7 +42,7 @@ classdef TestCoreServices < matlab.unittest.TestCase
             testCase.verifyEqual(roiArray(2).center, [3, 4]);
         end
 
-        function matFileWithoutRoiArrayRaisesClearError(testCase)
+        function sDataLayoutMatFileRaisesMissingRoiArray(testCase)
             sData = struct("imdata", struct("roiArray", struct("center", [1, 2])));
             filePath = TestCoreServices.saveTemporaryMatFile(testCase, struct("sData", sData));
 
