@@ -40,7 +40,7 @@ The loader is called as `data = loadSessionData(sessionID, dataNames)`, where `s
 
 ## Relation to NANSEN
 
-FovManager began as one of the apps in [NANSEN](https://github.com/VervaekeLab/NANSEN) and was extracted into this repository as a standalone toolbox. NANSEN continues to ship it as a dependency of the two-photon module, so the app is still available from a NANSEN installation; this repository is where it is developed.
+FovManager was first developed as one of the apps in [NANSEN](https://github.com/VervaekeLab/NANSEN), and this repository is where it is developed. NANSEN contains its own, older copy of the app in `code/apps/+fovmanager` and does not list this repository as a dependency, so a NANSEN installation runs that copy. The copy has no `fovmanager.atlas` or `fovmanager.brainglobe` package and no Atlas menu.
 
 ## Tests
 
