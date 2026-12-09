@@ -1,10 +1,10 @@
 classdef TestDependencyBoundary < matlab.unittest.TestCase
 
     properties (Constant, Access = private)
-        % Each row is a regular expression for a reference the standalone
-        % source must not contain, and a reference it has to match. MATLAB
-        % does not process escape sequences in string literals, so a
-        % literal dot is written "\." and "\\." would match a backslash.
+        % Each row pairs a regular expression for a reference the standalone
+        % source must not contain with a reference that expression has to
+        % match. MATLAB does not process escape sequences in string
+        % literals, so a literal dot is written "\.".
         ForbiddenReferences = [ ...
             "nansen\.",             "nansen.App"
             "applify\.",            "applify.ModularApp"
