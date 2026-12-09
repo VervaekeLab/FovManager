@@ -13,7 +13,8 @@ classdef TestMapObjects < matlab.unittest.TestCase
         function displayNameIsCharForEveryMapObject(testCase)
             % Graphics tags are built as [displayName, ' Outline'], which
             % gives a string array instead of one tag if the name is a
-            % string.
+            % string. Handles are found again by that tag, so the name
+            % itself is checked too.
             mapObjects = { ...
                 fovmanager.mapobject.Annotation(struct("center", [0, 0], ...
                     "shape", "circle", "radius", 100, "color", "k"))
@@ -25,11 +26,21 @@ classdef TestMapObjects < matlab.unittest.TestCase
                     "shape", "sphere", "spread", 100))
             };
 
+            keywords = ["", "class"];
+            % One row per map object, one column per keyword.
+            expectedNames = [ ...
+                "Annotation", "Annotation"
+                "Window", "Cranial Window"
+                "Fov", "FoV"
+                "Injection", "Injection Spot"
+            ];
+
             for i = 1:numel(mapObjects)
-                for keyword = ["", "class"]
-                    displayName = mapObjects{i}.getDisplayName(char(keyword));
-                    testCase.verifyClass(displayName, "char", ...
-                        sprintf("%s.getDisplayName(""%s"")", class(mapObjects{i}), keyword));
+                for j = 1:numel(keywords)
+                    displayName = mapObjects{i}.getDisplayName(char(keywords(j)));
+                    diagnostic = sprintf("%s.getDisplayName(""%s"")", class(mapObjects{i}), keywords(j));
+                    testCase.verifyClass(displayName, "char", diagnostic);
+                    testCase.verifyEqual(string(displayName), expectedNames(i, j), diagnostic);
                 end
             end
         end
