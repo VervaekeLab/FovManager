@@ -1968,7 +1968,7 @@ classdef App < handle
             ignore = currentFov.containsSession(sessionIDs);
             sessionIDs = sessionIDs(~ignore);
             if isempty(sessionIDs)
-                obj.msgBox.displayMessage('The FoV already has these sessions', 2)
+                obj.msgBox.displayMessage('The FoV already has every session entered', 2)
                 return
             end
 
