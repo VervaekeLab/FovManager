@@ -2,12 +2,17 @@ function roiArray = getrois(source)
 %GETROIS Load ROI data from a MAT-file or through the configured data loader.
 %
 %   roiArray = fovmanager.fileio.getrois(filePath) returns the variable
-%   roiArray of the MAT-file at filePath.
+%   roiArray of the MAT-file at filePath. If the file has no variable named
+%   roiArray, the error fovmanager:fileio:MissingRoiArray is raised.
 %
 %   roiArray = fovmanager.fileio.getrois(sessionID) returns the roiArray
 %   that the data loader configured with fovmanager.fileio.setDataLoader
 %   returns for the session. ROIs saved in another layout, such as inside a
 %   lab's session data struct, are read by that loader.
+%
+%   The input is read as a file path if isfile returns true for it, and as
+%   a session ID otherwise. A path to a file that does not exist is
+%   therefore passed to the data loader as a session ID.
 %
 %   See also fovmanager.fileio.setDataLoader, fovmanager.fileio.getdata
 
