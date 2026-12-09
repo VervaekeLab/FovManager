@@ -223,11 +223,15 @@ classdef Annotation < fovmanager.mapobject.BaseObject
                 'ListString', shapes.Alternatives, ...
                 'InitialValue', find(strcmp(shapes.Alternatives, shapes.Selection)), ...
                 'ListSize', [150, 75]);
-            if ~isSelected; return; end
+            if ~isSelected
+                return
+            end
 
             prompts = {'Name', 'Color (e.g. k, r or red)', 'Radius (um)'};
             answers = inputdlg(prompts, 'Add Annotation', 1, {'', 'k', ''});
-            if isempty(answers); return; end
+            if isempty(answers)
+                return
+            end
 
             color = strtrim(answers{2});
             try

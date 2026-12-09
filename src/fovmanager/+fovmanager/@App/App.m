@@ -1802,7 +1802,9 @@ classdef App < handle
             newAnnotation = [];
 
             S = fovmanager.mapobject.Annotation.interactiveDialog();
-            if isempty(S); return; end
+            if isempty(S)
+                return
+            end
 
             pos = obj.selectMapPosition();
             if isempty(pos); return; end
