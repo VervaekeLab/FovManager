@@ -63,24 +63,20 @@ classdef TestMapView < matlab.unittest.TestCase
             testCase.assertUiMechanicsAvailable()
             testCase.useAtlasChoice("allen")
 
-            [fig, ax] = fovmanager.App.showMap();
-            testCase.addTeardown(@close, fig);
+            ax = testCase.createAxes();
+            fovmanager.App.showMap(ax);
 
-            expected = fovmanager.atlas.Atlas.fromName("allen").getAxisLimits();
-            testCase.verifyEqual(ax.XLim, expected(1:2));
-            testCase.verifyEqual(ax.YLim, expected(3:4));
+            testCase.verifyMapOfAtlas(ax, "allen")
         end
 
         function showMapAtlasOptionOverridesTheSelection(testCase)
             testCase.assertUiMechanicsAvailable()
             testCase.useAtlasChoice("allen")
 
-            [fig, ax] = fovmanager.App.showMap("Atlas", "paxinos");
-            testCase.addTeardown(@close, fig);
+            ax = testCase.createAxes();
+            fovmanager.App.showMap(ax, "Atlas", "paxinos");
 
-            expected = fovmanager.atlas.Atlas.fromName("paxinos").getAxisLimits();
-            testCase.verifyEqual(ax.XLim, expected(1:2));
-            testCase.verifyEqual(ax.YLim, expected(3:4));
+            testCase.verifyMapOfAtlas(ax, "paxinos")
         end
 
         function showMapDrawsIntoAGivenAxes(testCase)
@@ -115,6 +111,22 @@ classdef TestMapView < matlab.unittest.TestCase
             fig = figure("Visible", "off");
             testCase.addTeardown(@close, fig);
             ax = axes(fig);
+        end
+
+        function verifyMapOfAtlas(testCase, ax, name)
+        %verifyMapOfAtlas Verify that ax shows the framed map of one atlas.
+            atlas = fovmanager.atlas.Atlas.fromName(name);
+
+            limits = atlas.getAxisLimits();
+            testCase.verifyEqual(ax.XLim, limits(1:2));
+            testCase.verifyEqual(ax.YLim, limits(3:4));
+
+            % The Allen and Paxinos maps have the same x limits, so the
+            % frame alone does not tell which atlas was drawn.
+            regions = atlas.getDorsalRegions();
+            hRegions = findobj(ax, "Type", "Polygon");
+            testCase.verifyEqual(sort(string({hRegions.Tag})), ...
+                sort(string({regions.Tag})));
         end
 
         function useAtlasChoice(testCase, name)
