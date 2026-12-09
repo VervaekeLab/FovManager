@@ -50,4 +50,4 @@ Run the tests with the root folder of the repository as the current folder, beca
 runtests("tests")
 ```
 
-The test classes add `src/fovmanager` to the path themselves. `TestFovDepth` also needs `src/uim` of ui-mechanics-matlab on the path, for `uim.utility.findProperties`. Its position relative to NANSEN's folders does not matter, because NANSEN's `uim` package has no function of that name.
+The test classes add `src/fovmanager` to the path themselves. `src/uim` of ui-mechanics-matlab has to be on the path, because the map objects that the tests create call functions of `uim.utility`.
