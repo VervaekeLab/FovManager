@@ -594,7 +594,7 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             % Create options list
             options = arrayfun(@(z) num2str(z, '%.3f'), zoomFactors, 'uni', 0);
-            options = cat(2, {'Read from Session...'}, options, {'Other Zoom', 'Custom Size'});
+            options = cat(2, options, {'Read from Session...', 'Other Zoom', 'Custom Size'});
 
             % Prompt user to select among options
             [selectedInd, tf] = listdlg(...
@@ -643,15 +643,15 @@ classdef FoV < fovmanager.mapobject.BaseObject
         end
 
         function fovSize = readSizeFromSession(sessionID)
-            %readSizeFromSession Read the FoV size of a session in micrometers.
-            %
-            %   fovSize = fovmanager.mapobject.FoV.readSizeFromSession(sessionID)
-            %   loads the "fovSize" data of the session with
-            %   fovmanager.fileio.getdata and returns it in micrometers.
-            %
-            %   Raises fovmanager:mapobject:EmptyFovSize when the data
-            %   loader returns an empty fovSize. Errors raised by
-            %   fovmanager.fileio.getdata are not caught.
+        %readSizeFromSession Read the FoV size of a session in micrometers.
+        %
+        %   fovSize = fovmanager.mapobject.FoV.readSizeFromSession(sessionID)
+        %   loads the "fovSize" data of the session with
+        %   fovmanager.fileio.getdata and returns it in micrometers.
+        %
+        %   Raises fovmanager:mapobject:EmptyFovSize when the data
+        %   loader returns an empty fovSize. Errors raised by
+        %   fovmanager.fileio.getdata are not caught.
 
             arguments
                 sessionID (1,1) string
