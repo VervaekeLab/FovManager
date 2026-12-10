@@ -401,6 +401,15 @@ classdef (Abstract) BaseObject < handle
 
             hIm = findobj(obj.guiHandle, 'Tag', imageName);
 
+            % With no image to draw and none drawn, the context menu
+            % keeps its items for an object without an image.
+            if isempty(obj.image) && isempty(hIm)
+                if ~nargout
+                    clear hIm
+                end
+                return
+            end
+
             displayIm = obj.image;
 
             if obj.orientation.isMirroredX
