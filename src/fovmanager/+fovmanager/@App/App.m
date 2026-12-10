@@ -2865,6 +2865,11 @@ classdef App < handle
         %   vector with the largest share first and at most two names.
         %   fovEdge is an N-by-2 array of [x, y] map coordinates in mm.
         %   regionNames is empty when no region holds that share.
+        %
+        %   An atlas can store one area as several regions with the same
+        %   name: the Paxinos map has one region per hemisphere. The shares
+        %   of regions with the same name are added up, so the threshold
+        %   and the limit of two apply to names.
 
             arguments
                 fovEdge (:,2) double
@@ -2893,7 +2898,7 @@ classdef App < handle
             fovMask = poly2mask(fovX, fovY, numRows, numColumns);
             fovArea = bwarea(fovMask);
 
-            overlap = zeros(numel(mapRegions), 1);
+            regionOverlap = zeros(numel(mapRegions), 1);
 
             for i = 1:numel(mapRegions)
                 vertices = mapRegions(i).Shape.Vertices;
@@ -2905,15 +2910,18 @@ classdef App < handle
 
                 regionMask = poly2mask(x, y, numRows, numColumns);
 
-                overlap(i) = bwarea(regionMask & fovMask) / fovArea;
+                regionOverlap(i) = bwarea(regionMask & fovMask) / fovArea;
             end
+
+            [distinctNames, ~, nameIndex] = unique(string({mapRegions.Tag}), 'stable');
+            overlap = accumarray(nameIndex(:), regionOverlap);
 
             [sorted, sInds] = sort(overlap, 'descend');
 
             sInds = sInds(sorted > minAreaFraction);
             sInds = sInds(1:min(numel(sInds), maxNumNames));
 
-            regionNames = string({mapRegions(sInds).Tag});
+            regionNames = distinctNames(sInds);
         end
 
         function thisWindow = getWindow(sessionID, varargin)
