@@ -1540,6 +1540,14 @@ classdef App < handle
                     mId = '';
                     return
                 end
+
+                % A lookup by mouse ID fails when two entries have the
+                % same ID, so the ID must be unique in the inventory.
+                if ~isempty(obj.fovDatabase) && ismember(mId, {obj.fovDatabase.MouseId})
+                    obj.msgBox.displayMessage(sprintf('Error: Mouse ID "%s" is already in use', mId), 2)
+                    mId = '';
+                    return
+                end
             end
         end
 
@@ -1551,14 +1559,6 @@ classdef App < handle
             [mouseId, headbarLabel] = obj.requestMouseInfo(infoRequest);
 
             if isempty(mouseId); return; end
-
-            % Mouse ids index the database, so a second entry with an id
-            % already in it would make every lookup by id ambiguous.
-            if any(strcmp({obj.fovDatabase.MouseId}, mouseId))
-                obj.msgBox.displayMessage(...
-                    sprintf('Mouse %s is already in the list.', mouseId), 2)
-                return
-            end
 
             % Add mouse info to database
             obj.fovDatabase(end+1).MouseId = mouseId;
