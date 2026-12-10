@@ -2844,9 +2844,6 @@ classdef App < handle
 
                 thisFovLabel = strjoin(areaLabels, ' - ');
                 thisFovLabel = sprintf('%s (AP: %.2fmm, ML: %.2fmm)', thisFovLabel, thisFov.center(2), thisFov.center(1));
-    %             if ~isempty(thisFov.depth)
-    %                 fovLabel = strrep(fovLabel, ')', sprintf(', Depth: %d um)', round(thisFov.depth)) );
-    %             end
 
                 fovLabel{iSession} = thisFovLabel;
             end
@@ -2916,12 +2913,12 @@ classdef App < handle
             [distinctNames, ~, nameIndex] = unique(string({mapRegions.Tag}), 'stable');
             overlap = accumarray(nameIndex(:), regionOverlap);
 
-            [sorted, sInds] = sort(overlap, 'descend');
+            [sortedOverlap, sortedIndices] = sort(overlap, 'descend');
 
-            sInds = sInds(sorted > minAreaFraction);
-            sInds = sInds(1:min(numel(sInds), maxNumNames));
+            sortedIndices = sortedIndices(sortedOverlap > minAreaFraction);
+            sortedIndices = sortedIndices(1:min(numel(sortedIndices), maxNumNames));
 
-            regionNames = distinctNames(sInds);
+            regionNames = distinctNames(sortedIndices);
         end
 
         function thisWindow = getWindow(sessionID, varargin)
