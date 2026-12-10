@@ -1541,9 +1541,11 @@ classdef App < handle
                     return
                 end
 
-                % A lookup by mouse ID fails when two entries have the
-                % same ID, so the ID must be unique in the inventory.
-                if ~isempty(obj.fovDatabase) && ismember(mId, {obj.fovDatabase.MouseId})
+                % Lookups by mouse ID compare the IDs as numbers and fail
+                % when two entries match, so "123" and "0123" count as the
+                % same ID.
+                if ~isempty(obj.fovDatabase) && ...
+                        ismember(str2double(mId), str2double({obj.fovDatabase.MouseId}))
                     obj.msgBox.displayMessage(sprintf('Error: Mouse ID "%s" is already in use', mId), 2)
                     mId = '';
                     return
@@ -2571,7 +2573,6 @@ classdef App < handle
         end
 
         function showMinorGrid(obj, src, ~)
-
             switch src.Text
                 case 'Show Fine Grid'
                     src.Text = 'Hide Fine Grid';
