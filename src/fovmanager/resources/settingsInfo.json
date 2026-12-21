@@ -1,0 +1,5 @@
+{
+    "ToolboxGroupName": "fovmanager",
+    "Hidden": false,
+    "CreateTreeFcn": "fovmanager.internal.createFactoryTree"
+}

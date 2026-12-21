@@ -1,17 +1,27 @@
 classdef (Abstract) BaseObject < handle
+%BaseObject - An object on the map that shows a record of the inventory
+%   A map object draws a record of a fovmanager.Inventory on the map and
+%   lets the user move, rotate and edit it. The record holds the data:
+%   center, shape, edge, image and orientation read and write the record,
+%   in the forms the drawing code uses. Subclasses map their own data
+%   properties to the record in the same way.
+%
+%   A map object is created from a record and the app whose inventory
+%   holds it, or an axes to draw the record in. A map object loaded from a
+%   file of an earlier version, which saved map objects, gets its record
+%   in an inventory of its own when the saved values are set.
 
-    % Todo: Make a generalized constructor/ or make methods that will be
-    % part of the subclass constructors.
+    properties (SetAccess = protected, Transient)
+        Record      % fovmanager.model.Record shown on the map
+        Inventory   % fovmanager.Inventory that holds the record
+    end
 
-    properties
-        center
-        shape
-        edge
-
-        image
-        alpha % Currently not used, see fovmanager.mapobject.CranialWindow for example...
-
-        orientation = struct('isMirroredX', 0, 'isMirroredY', 0, 'theta', 0) % todo, should this be part of properties?
+    properties (Dependent)
+        center       % Center on the map, in mm
+        shape        % Shape of the outline, as character vector
+        edge         % Outline vertices before rotation, in mm
+        image        % Image shown inside the outline
+        orientation  % Struct with the fields isMirroredX, isMirroredY and theta
     end
 
     % Properties that should not be saved when object is saved.
@@ -29,6 +39,11 @@ classdef (Abstract) BaseObject < handle
         createContextMenu(obj, fmHandle)
     end
 
+    methods (Abstract, Access = protected)
+        %createStandaloneRecord A record of the kind the object shows, in an inventory of its own
+        [record, inventory] = createStandaloneRecord(obj)
+    end
+
     methods
 
 % % % % Functions for deletion
@@ -37,8 +52,19 @@ classdef (Abstract) BaseObject < handle
            answer = questdlg('Are you sure? There is no way back...');
            switch answer
                case 'Yes'
-                   delete(obj)
+                   obj.remove()
            end
+        end
+
+        function remove(obj)
+        %remove Remove the record from the inventory and delete the object
+        %
+        %   Deleting the object only deletes its graphics, as when the app
+        %   closes or shows another inventory. Removing it also removes
+        %   its record, and the records below it, from the inventory.
+
+            obj.Inventory.remove(obj.Record)
+            delete(obj)
         end
 
         function delete(obj)
@@ -49,15 +75,51 @@ classdef (Abstract) BaseObject < handle
 
 % % % %  Set/get methods...
 
-        function set.image(obj, newImage)
+        function value = get.center(obj)
+            value = obj.getRecord().Center;
+        end
 
-            obj.image = newImage;
+        function set.center(obj, value)
+            record = obj.getRecord();
+            record.Center = value;
+        end
 
-            % The image has to be a 3 channel image, so a BW image is
-            % repeated across 3 channels.
-            if numel(size(obj.image)) == 2
-                obj.image = repmat(obj.image, 1,1,3);
-            end
+        function value = get.shape(obj)
+            value = obj.readShape();
+        end
+
+        function set.shape(obj, value)
+            obj.writeShape(value)
+        end
+
+        function value = get.edge(obj)
+            value = obj.readEdge();
+        end
+
+        function set.edge(obj, value)
+            obj.writeEdge(value)
+        end
+
+        function value = get.image(obj)
+            value = obj.readImage();
+        end
+
+        function set.image(obj, value)
+            obj.writeImage(value)
+        end
+
+        function value = get.orientation(obj)
+            recordOrientation = obj.readOrientation();
+            value = struct('isMirroredX', recordOrientation.FlipHorizontal, ...
+                'isMirroredY', recordOrientation.FlipVertical, ...
+                'theta', recordOrientation.RotationAngle);
+        end
+
+        function set.orientation(obj, value)
+            obj.writeOrientation(fovmanager.model.Orientation( ...
+                FlipHorizontal=logical(value.isMirroredX), ...
+                FlipVertical=logical(value.isMirroredY), ...
+                RotationAngle=double(value.theta)))
         end
 
 % % % % Default methods for getting display information.
@@ -72,56 +134,14 @@ classdef (Abstract) BaseObject < handle
 
             switch keyword
                 case {'class', ''}
-                    displayName = fovmanager.utility.varname2label(class(obj));
-                    displayName = strrep(displayName, 'fovmanager.mapobject.', '');
+                    % Callers build graphics tags by concatenating the name
+                    % with char vectors, which requires a char name.
+                    displayName = char(fovmanager.utility.varname2label(class(obj)));
             end
         end
 
         function infoText = getInfoText(obj) %#ok<MANU>
             infoText = '';
-        end
-
-        function pos = getInfoPosition(obj)
-            rad = uim.utility.range(obj.edge) / 2;
-            yRange = uim.utility.range(obj.guiHandle.Parent.Parent.YLim);
-            pos(1) = obj.center(1);
-            pos(2) = obj.center(2) + rad(2) + 0.07*yRange;
-        end
-
-% % % % Functions for converting to/from struct
-
-        function propList = getNonTransientProperties(obj)  % getPersistentProperties
-        %getNonTransientProperties Get properties that are not transient
-
-            propList = properties(obj);
-            tranientProperties = uim.utility.findProperties(obj, 'Transient');
-            propList = setdiff(propList, tranientProperties);
-        end
-
-        function S = toStruct(obj)
-
-            propertyList = obj.getNonTransientProperties();
-
-            % Initialize an empty struct array
-            S = struct(propertyList{1}, {});
-
-            % Loop (supports object array)
-            for i = 1:numel(obj)
-                for j = 1:numel(propertyList)
-                    S(i).(propertyList{j}) = obj(i).(propertyList{j});
-                end
-            end
-        end
-
-        function fromStruct(obj, S)
-
-            fields = fieldnames(S);
-            propertyList = getNonTransientProperties(obj);
-            propertyList = intersect(propertyList, fields);
-
-            for i = 1:numel(propertyList)
-                obj.(propertyList{i}) = S.(propertyList{i});
-            end
         end
 
 % % % % Function for turning on/off the isMovable property
@@ -228,7 +248,7 @@ classdef (Abstract) BaseObject < handle
 
         function toggleShowHideImage(obj, src, ~)
 
-            imageTag = [obj.getDisplayName('image'), ' ', 'Image'];
+            imageTag = obj.getImageName();
             hIm = findobj(obj.guiHandle, 'Tag', imageTag);
 
             switch src.Text
@@ -278,11 +298,7 @@ classdef (Abstract) BaseObject < handle
                 obj.updateImage()
             end
 
-            if isa(obj, 'fovmanager.mapobject.FoV')
-                textLabel = 'Fov Image';
-            else
-                textLabel = 'Image';
-            end
+            textLabel = obj.getImageName();
 
             mh = findobj(obj.guiHandle.UIContextMenu, 'Text', sprintf('Add %s...', textLabel));
 
@@ -364,6 +380,77 @@ classdef (Abstract) BaseObject < handle
 
     methods (Access = protected)
 
+        function initialize(obj, hParent, record)
+        %initialize Set the record the object shows
+        %
+        %   initialize(obj, hParent, record) shows record. When hParent is
+        %   the app, the record is in its inventory. When hParent is an
+        %   axes, the object only draws the record, and has no inventory.
+
+            arguments
+                obj
+                hParent {mustBeA(hParent, ["fovmanager.App", "matlab.graphics.axis.Axes"])}
+                record (1,1) fovmanager.model.Record
+            end
+
+            obj.Record = record;
+            if isa(hParent, 'fovmanager.App')
+                obj.Inventory = hParent.Inventory;
+            end
+        end
+
+        function record = getRecord(obj)
+        %getRecord The record of the object, created on first use if there is none
+        %
+        %   An object loaded from a file of an earlier version gets its
+        %   record when its first saved property is set.
+
+            if isempty(obj.Record)
+                [obj.Record, obj.Inventory] = obj.createStandaloneRecord();
+            end
+            record = obj.Record;
+        end
+
+        % The following methods map the data properties to the record. A
+        % subclass whose record keeps a property under another name, or
+        % does not keep it, overrides them.
+
+        function value = readShape(obj)
+            value = char(obj.getRecord().Shape);
+        end
+
+        function writeShape(obj, value)
+            record = obj.getRecord();
+            record.Shape = value;
+        end
+
+        function value = readEdge(obj)
+            value = obj.getRecord().Outline;
+        end
+
+        function writeEdge(obj, value)
+            record = obj.getRecord();
+            record.Outline = value;
+        end
+
+        function value = readImage(obj)
+            value = obj.getRecord().Image;
+        end
+
+        function writeImage(obj, value)
+            record = obj.getRecord();
+            record.Image = value;
+        end
+
+        function recordOrientation = readOrientation(obj)
+            recordOrientation = obj.getRecord().Orientation;
+        end
+
+        function writeOrientation(obj, recordOrientation)
+            record = obj.getRecord();
+            record.Orientation = recordOrientation;
+        end
+
         function [xCoords, yCoords] = getBoundaryCoords(obj)
             xCoords = obj.edge(:, 1); yCoords = obj.edge(:, 2);
         end
@@ -392,13 +479,13 @@ classdef (Abstract) BaseObject < handle
         end
 
         function hIm = updateImage(obj)
+        %updateImage Draw the image inside the outline, mirrored and rotated as the object is
+        %
+        %   The image is created the first time, which enables the menu
+        %   items that need it. Its transparency is kept when it is
+        %   redrawn.
 
-            if isa(obj, 'fovmanager.mapobject.FoV')
-                imageName = 'Fov Image';
-            else
-                imageName = 'Image';
-            end
-
+            imageName = obj.getImageName();
             hIm = findobj(obj.guiHandle, 'Tag', imageName);
 
             % With no image to draw and none drawn, the context menu
@@ -410,7 +497,7 @@ classdef (Abstract) BaseObject < handle
                 return
             end
 
-            displayIm = obj.image;
+            displayIm = obj.getDisplayImage();
 
             if obj.orientation.isMirroredX
                 displayIm = fliplr(displayIm);
@@ -427,21 +514,9 @@ classdef (Abstract) BaseObject < handle
                 alphaValue = 0.5;
             end
 
-            alphaData = ones(imSize(1:2)) * alphaValue;
+            alphaData = obj.getImageAlpha(imSize(1:2), alphaValue);
 
             xCoords = obj.edge(:, 1); yCoords = obj.edge(:, 2);
-
-            if strcmp( obj.shape, 'circle' )
-                % Define center coordinates and radius
-                x = imSize(2)/2;
-                y = imSize(1)/2;
-                radius = min(imSize(1:2)/2);
-
-                [xx, yy] = ndgrid((1:imSize(1)) - y, (1:imSize(2)) - x);
-                mask = (xx.^2 + yy.^2) > radius^2;
-                alphaData(mask) = 0;
-            end
-
             xLims = [min(xCoords), max(xCoords)];
             yLims = [min(yCoords), max(yCoords)];
 
@@ -453,7 +528,7 @@ classdef (Abstract) BaseObject < handle
                 % before rotating it... Otherwise it does not work to set
                 % the image x and y-limits as done below.
                 imAr = (xExtent/yExtent) / (imSize(2)/imSize(1));
-                if imAr~=1 && ~isempty(displayIm)
+                if abs(imAr-1) > 0.01 && ~isempty(displayIm)
                     displayIm = imresize(displayIm, [imSize(1), imSize(2)*imAr]);
                     alphaData = imresize(alphaData, [imSize(1), imSize(2)*imAr]);
                 end
@@ -478,20 +553,21 @@ classdef (Abstract) BaseObject < handle
 
             if isempty(hIm)
                 hIm = image(obj.guiHandle, displayIm, 'XData', xLims, 'YData', yLims); %#ok<CPROP>
-                %hIm.Parent = obj.guiHandle;
                 hIm.AlphaData = alphaData;
                 hIm.Tag = imageName;
                 hIm.PickableParts = 'none';
                 hIm.HitTest = 'off';
                 uistack(hIm, 'down') % Edge should stay on top for visibility
 
-                mTmp = findobj(obj.guiHandle.UIContextMenu, 'Text', sprintf('Show %s', imageName));
-                mTmp2 = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Set Image Transparency');
+                showItem = findobj(obj.guiHandle.UIContextMenu, 'Text', sprintf('Show %s', imageName));
+                if ~isempty(showItem)
+                    showItem.Enable = 'on';
+                    showItem.Text = sprintf('Hide %s', imageName);
+                end
 
-                if ~isempty(mTmp)
-                    mTmp.Enable = 'on';
-                    mTmp2.Enable = 'on';
-                    mTmp.Text = sprintf('Hide %s', imageName);
+                transparencyItem = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Set Image Transparency');
+                if ~isempty(transparencyItem)
+                    transparencyItem.Enable = 'on';
                 end
 
             else
@@ -511,6 +587,32 @@ classdef (Abstract) BaseObject < handle
 
             if ~nargout
                 clear hIm
+            end
+        end
+
+        function imageName = getImageName(~)
+        %getImageName The tag of the image, and its name in the menu items
+            imageName = 'Image';
+        end
+
+        function displayImage = getDisplayImage(obj)
+        %getDisplayImage The image to draw, with three channels
+            displayImage = fovmanager.mapobject.BaseObject.toTrueColor(obj.image);
+        end
+
+        function alphaData = getImageAlpha(obj, imageSize, alphaValue)
+        %getImageAlpha The transparency of the image: alphaValue inside the outline
+            alphaData = ones(imageSize) * alphaValue;
+
+            if strcmp( obj.shape, 'circle' )
+                % Define center coordinates and radius
+                x = imageSize(2)/2;
+                y = imageSize(1)/2;
+                radius = min(imageSize/2);
+
+                [xx, yy] = ndgrid((1:imageSize(1)) - y, (1:imageSize(2)) - x);
+                mask = (xx.^2 + yy.^2) > radius^2;
+                alphaData(mask) = 0;
             end
         end
 
@@ -560,6 +662,26 @@ classdef (Abstract) BaseObject < handle
             % Todo: consider a way to get this always on top. I.e should
             % not be part of the fov object, but just an object in
             % fovmanager. Why did I even do it like this...?
+        end
+    end
+
+    methods (Static, Access = protected)
+        function inventory = createStandaloneInventory()
+        %createStandaloneInventory An inventory with one subject, for an object without an app
+            inventory = fovmanager.Inventory();
+            inventory.add(fovmanager.model.Subject("standalone"));
+        end
+
+        function trueColorImage = toTrueColor(image)
+        %toTrueColor An image with three channels, as image() draws it in color
+        %
+        %   A grayscale image is repeated across three channels, since
+        %   image() would otherwise index the colormap with it.
+
+            trueColorImage = image;
+            if ~isempty(image) && ismatrix(image)
+                trueColorImage = repmat(image, 1, 1, 3);
+            end
         end
     end
 end

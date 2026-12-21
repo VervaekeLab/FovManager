@@ -20,10 +20,11 @@ function buildWaxholmDorsalMap(options)
 %   verified rat bregma location.
 %
 %   Name-Value options:
-%       CacheDir : Folder for downloaded/extracted atlas data.
+%       CacheDir : Folder for downloaded/extracted atlas data. Defaults to
+%                  the BrainGlobe cache, fovmanager.brainglobe.getCacheDirectory.
 
     arguments
-        options.CacheDir (1,1) string = fullfile(tempdir, "fovmanager_brainglobe")
+        options.CacheDir (1,1) string = fovmanager.brainglobe.getCacheDirectory()
     end
 
     fovmanager.utility.atlas.buildBrainGlobeDorsalMap( ...
