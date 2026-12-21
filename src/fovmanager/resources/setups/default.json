@@ -1,6 +1,9 @@
 {
     "SchemaVersion": 1,
     "Name": "Default setup",
+    "Identifiers": {
+        "SubjectIdPattern": ""
+    },
     "Microscope": {
         "ImageOrientation": {
             "FlipHorizontal": false,

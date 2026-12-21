@@ -12,6 +12,9 @@ classdef Configuration
 %       {
 %           "SchemaVersion": 1,
 %           "Name": "Two-photon rig 1",
+%           "Identifiers": {
+%               "SubjectIdPattern": "\\d{3,4}"
+%           },
 %           "Microscope": {
 %               "ImageOrientation": {
 %                   "FlipHorizontal": false,
@@ -24,15 +27,22 @@ classdef Configuration
 %       Field                                  Property
 %       -------------------------------------  ----------------------------
 %       Name                                   Name
+%       Identifiers.SubjectIdPattern           SubjectIdPattern
 %       Microscope.ImageOrientation
 %           .FlipHorizontal (logical)          ImageFlipHorizontal
 %           .FlipVertical (logical)            ImageFlipVertical
 %           .RotationAngle (degrees)           ImageRotationAngle
 %
+%   An ID pattern is a regular expression that a whole ID must match, as
+%   in regexp. An empty pattern accepts any ID that is not empty. In JSON,
+%   a backslash in a pattern is written twice. regexp does not reject a
+%   malformed pattern, which then matches no ID.
+%
 %   The image orientation is applied to new FoVs: their image is mirrored
 %   and rotated, and so is the outline of a non-square FoV.
 %
 %   Configuration methods:
+%       isValidSubjectId   - Whether an ID matches the subject ID pattern
 %       fromFile           - Read the setup described in a file
 %       current            - The setup selected with the SetupFile preference
 %       getDefaultFilePath - Path of the built-in default setup file
@@ -42,6 +52,7 @@ classdef Configuration
     properties (SetAccess = private)
         FilePath (1,1) string = ""            % File the setup was read from
         Name (1,1) string = ""                % Name of the setup
+        SubjectIdPattern (1,1) string = ""    % Pattern that subject IDs must match
         ImageFlipHorizontal (1,1) logical = false  % Mirror new FoV images horizontally
         ImageFlipVertical (1,1) logical = false    % Mirror new FoV images vertically
         ImageRotationAngle (1,1) double {mustBeFinite} = 0  % Rotation of new FoV images, in degrees
@@ -54,10 +65,27 @@ classdef Configuration
         % holds its value.
         FieldMap = {
             "Name",                                          "Name"
+            ["Identifiers", "SubjectIdPattern"],             "SubjectIdPattern"
             ["Microscope", "ImageOrientation", "FlipHorizontal"], "ImageFlipHorizontal"
             ["Microscope", "ImageOrientation", "FlipVertical"],   "ImageFlipVertical"
             ["Microscope", "ImageOrientation", "RotationAngle"],  "ImageRotationAngle"
         }
+    end
+
+    methods
+        function tf = isValidSubjectId(obj, subjectId)
+        %isValidSubjectId - Whether an ID matches the subject ID pattern
+        %   tf = isValidSubjectId(setup, subjectId) is true when subjectId
+        %   is not empty and, if the setup has a SubjectIdPattern, the
+        %   whole ID matches it.
+
+            arguments
+                obj (1,1) fovmanager.setup.Configuration
+                subjectId (1,1) string
+            end
+
+            tf = matchesPattern(subjectId, obj.SubjectIdPattern);
+        end
     end
 
     methods (Static)
@@ -190,6 +218,14 @@ function mustHaveTypeOf(value, exampleValue)
 
     if ~isValid
         error("fovmanager:setup:WrongValueType", "The value must be %s.", typeName)
+    end
+end
+
+function tf = matchesPattern(identifier, pattern)
+% matchesPattern - Whether a whole ID matches a pattern, or any ID for an empty pattern
+    tf = strlength(identifier) > 0;
+    if tf && pattern ~= ""
+        tf = ~isempty(regexp(identifier, "^(?:" + pattern + ")$", "once"));
     end
 end
 
