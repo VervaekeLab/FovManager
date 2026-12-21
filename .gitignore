@@ -1,0 +1,10 @@
+# Test and code analysis reports written by MatBox
+docs/reports/
+
+# Badges rendered by the test workflow, which does not commit them
+.github/badges/
+
+# MATLAB autosave files
+*.asv
+*.m~
+*.autosave

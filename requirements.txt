@@ -1,0 +1,3 @@
+# Dependencies of FovManager. Install them with MatBox:
+#   matbox.installRequirements(<root folder of this repository>)
+https://github.com/ehennestad/ui-mechanics-matlab

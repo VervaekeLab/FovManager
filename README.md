@@ -1,5 +1,7 @@
 # FovManager
 
+[![Run tests](https://github.com/VervaekeLab/FovManager/actions/workflows/test-code.yml/badge.svg?branch=main)](https://github.com/VervaekeLab/FovManager/actions/workflows/test-code.yml)
+
 MATLAB app for registering cranial implants, injection spots and imaging fields of view (and RoIs) in atlas coordinates, on a map of the dorsal surface of the cortex.
 
 Positions are coordinates in millimeters on the map of the selected atlas. The bundled atlases are the Paxinos dorsal cortical surface map, the Allen Mouse CCF and the Waxholm SD rat. The origin of the Paxinos and Allen maps is bregma. The origin of the Waxholm rat map is a placeholder, not a verified bregma position: `fovmanager.utility.atlas.buildWaxholmDorsalMap` puts the midline at the center of the atlas volume and AP = 0 near the centroid of the cortex.
@@ -8,7 +10,7 @@ The atlas is selected from the Atlas menu and can be changed while the app is ru
 
 ## Requirements
 
-- MATLAB, tested with R2026a only; R2022b is the first release with `dictionary`, which `fovmanager.brainglobe.AtlasViewer` uses, and with `arguments (Output)` blocks, which `tests/TestDependencyBoundary.m` uses.
+- MATLAB, tested with R2026a and R2026b; R2022b is the first release with `dictionary`, which `fovmanager.brainglobe.AtlasViewer` uses, and with `arguments (Output)` blocks, which `tests/TestDependencyBoundary.m` uses.
 - Image Processing Toolbox
 - [ui-mechanics-matlab](https://github.com/ehennestad/ui-mechanics-matlab)
 
@@ -51,3 +53,5 @@ runtests("tests")
 ```
 
 The test classes add `src/fovmanager` to the path themselves. `src/uim` of ui-mechanics-matlab has to be on the path, because the map objects that the tests create call functions of `uim.utility`.
+
+`tools/tasks/testToolbox.m` downloads the repositories listed in `requirements.txt`, adds their `src` folders to the path and runs the tests. It requires [MatBox](https://github.com/ehennestad/MatBox). The GitHub workflow `.github/workflows/test-code.yml` runs it for each pull request to `main` and each push to `main`, except when only Markdown files in the root folder or files in `.github` change.
