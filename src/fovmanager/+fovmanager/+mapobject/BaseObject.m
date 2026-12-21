@@ -144,13 +144,6 @@ classdef (Abstract) BaseObject < handle
             infoText = '';
         end
 
-        function pos = getInfoPosition(obj)
-            rad = uim.utility.range(obj.edge) / 2;
-            yRange = uim.utility.range(obj.guiHandle.Parent.Parent.YLim);
-            pos(1) = obj.center(1);
-            pos(2) = obj.center(2) + rad(2) + 0.07*yRange;
-        end
-
 % % % % Function for turning on/off the isMovable property
 
         function togglePositionLock(obj, src, ~)
@@ -255,7 +248,7 @@ classdef (Abstract) BaseObject < handle
 
         function toggleShowHideImage(obj, src, ~)
 
-            imageTag = [obj.getDisplayName('image'), ' ', 'Image'];
+            imageTag = obj.getImageName();
             hIm = findobj(obj.guiHandle, 'Tag', imageTag);
 
             switch src.Text
@@ -305,11 +298,7 @@ classdef (Abstract) BaseObject < handle
                 obj.updateImage()
             end
 
-            if isa(obj, 'FoV') % Stupid coding ftw.
-                textLabel = 'Fov Image';
-            else
-                textLabel = 'Image';
-            end
+            textLabel = obj.getImageName();
 
             mh = findobj(obj.guiHandle.UIContextMenu, 'Text', sprintf('Add %s...', textLabel));
 
@@ -490,16 +479,16 @@ classdef (Abstract) BaseObject < handle
         end
 
         function hIm = updateImage(obj)
+        %updateImage Draw the image inside the outline, mirrored and rotated as the object is
+        %
+        %   The image is created the first time, which enables the menu
+        %   items that need it. Its transparency is kept when it is
+        %   redrawn.
 
-            if isa(obj, 'FoV') % Ugh, it hurts...
-                imageName = 'Fov Image';
-            else
-                imageName = 'Image';
-            end
-
+            imageName = obj.getImageName();
             hIm = findobj(obj.guiHandle, 'Tag', imageName);
 
-            displayIm = fovmanager.mapobject.BaseObject.toTrueColor(obj.image);
+            displayIm = obj.getDisplayImage();
 
             if obj.orientation.isMirroredX
                 displayIm = fliplr(displayIm);
@@ -516,21 +505,9 @@ classdef (Abstract) BaseObject < handle
                 alphaValue = 0.5;
             end
 
-            alphaData = ones(imSize(1:2)) * alphaValue;
+            alphaData = obj.getImageAlpha(imSize(1:2), alphaValue);
 
             xCoords = obj.edge(:, 1); yCoords = obj.edge(:, 2);
-
-            if strcmp( obj.shape, 'circle' )
-                % Define center coordinates and radius
-                x = imSize(2)/2;
-                y = imSize(1)/2;
-                radius = min(imSize(1:2)/2);
-
-                [xx, yy] = ndgrid((1:imSize(1)) - y, (1:imSize(2)) - x);
-                mask = (xx.^2 + yy.^2) > radius^2;
-                alphaData(mask) = 0;
-            end
-
             xLims = [min(xCoords), max(xCoords)];
             yLims = [min(yCoords), max(yCoords)];
 
@@ -542,7 +519,7 @@ classdef (Abstract) BaseObject < handle
                 % before rotating it... Otherwise it does not work to set
                 % the image x and y-limits as done below.
                 imAr = (xExtent/yExtent) / (imSize(2)/imSize(1));
-                if imAr~=1 && ~isempty(displayIm)
+                if abs(imAr-1) > 0.01 && ~isempty(displayIm)
                     displayIm = imresize(displayIm, [imSize(1), imSize(2)*imAr]);
                     alphaData = imresize(alphaData, [imSize(1), imSize(2)*imAr]);
                 end
@@ -567,20 +544,21 @@ classdef (Abstract) BaseObject < handle
 
             if isempty(hIm)
                 hIm = image(obj.guiHandle, displayIm, 'XData', xLims, 'YData', yLims); %#ok<CPROP>
-                %hIm.Parent = obj.guiHandle;
                 hIm.AlphaData = alphaData;
                 hIm.Tag = imageName;
                 hIm.PickableParts = 'none';
                 hIm.HitTest = 'off';
                 uistack(hIm, 'down') % Edge should stay on top for visibility
 
-                mTmp = findobj(obj.guiHandle.UIContextMenu, 'Text', sprintf('Show %s', imageName));
-                mTmp2 = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Set Image Transparency');
+                showItem = findobj(obj.guiHandle.UIContextMenu, 'Text', sprintf('Show %s', imageName));
+                if ~isempty(showItem)
+                    showItem.Enable = 'on';
+                    showItem.Text = sprintf('Hide %s', imageName);
+                end
 
-                if ~isempty(mTmp)
-                    mTmp.Enable = 'on';
-                    mTmp2.Enable = 'on';
-                    mTmp.Text = sprintf('Hide %s', imageName);
+                transparencyItem = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Set Image Transparency');
+                if ~isempty(transparencyItem)
+                    transparencyItem.Enable = 'on';
                 end
 
             else
@@ -590,7 +568,6 @@ classdef (Abstract) BaseObject < handle
                 hIm.YData = yLims;
 
                 hIm.AlphaData = alphaData;
-                hIm.Visible = 'on';
             end
 
             % Replace context menu text
@@ -601,6 +578,32 @@ classdef (Abstract) BaseObject < handle
 
             if ~nargout
                 clear hIm
+            end
+        end
+
+        function imageName = getImageName(~)
+        %getImageName The tag of the image, and its name in the menu items
+            imageName = 'Image';
+        end
+
+        function displayImage = getDisplayImage(obj)
+        %getDisplayImage The image to draw, with three channels
+            displayImage = fovmanager.mapobject.BaseObject.toTrueColor(obj.image);
+        end
+
+        function alphaData = getImageAlpha(obj, imageSize, alphaValue)
+        %getImageAlpha The transparency of the image: alphaValue inside the outline
+            alphaData = ones(imageSize) * alphaValue;
+
+            if strcmp( obj.shape, 'circle' )
+                % Define center coordinates and radius
+                x = imageSize(2)/2;
+                y = imageSize(1)/2;
+                radius = min(imageSize/2);
+
+                [xx, yy] = ndgrid((1:imageSize(1)) - y, (1:imageSize(2)) - x);
+                mask = (xx.^2 + yy.^2) > radius^2;
+                alphaData(mask) = 0;
             end
         end
 
