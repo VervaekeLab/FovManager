@@ -1,0 +1,15 @@
+{
+    "SchemaVersion": 1,
+    "Anchors": [
+        {
+            "AtlasPrefix": "allen_mouse",
+            "BregmaUm": [5400, 0, 5700],
+            "Source": "Chon et al. 2019 and cortex-lab: CCF AP 5400 um, midline ML 5700 um"
+        },
+        {
+            "AtlasPrefix": "whs_sd_rat",
+            "BregmaUm": [17238, 0, 9984],
+            "Source": "Provisional: voxel [442, 0, 256] of whs_sd_rat_39um, as in buildWaxholmDorsalMap"
+        }
+    ]
+}

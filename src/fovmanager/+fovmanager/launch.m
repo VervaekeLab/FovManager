@@ -1,11 +1,13 @@
 function app = launch(atlasName)
 %launch Open the FovManager for a selected brain atlas.
 %
-%   fovmanager.launch() prompts for a brain atlas and opens the FovManager
-%   with the chosen atlas.
+%   fovmanager.launch() prompts for a brain atlas, from the bundled atlases
+%   and the BrainGlobe atlases whose map has been built, and opens the
+%   FovManager with the chosen atlas. The Atlas menu of the app selects
+%   any other BrainGlobe atlas.
 %
 %   fovmanager.launch(atlasName) opens the FovManager directly with the
-%   given atlas, e.g. "paxinos" or "allen".
+%   given atlas, e.g. "paxinos", "allen" or "brainglobe:allen_mouse_25um".
 %
 %   app = fovmanager.launch(...) also returns the App instance.
 %
@@ -16,14 +18,16 @@ function app = launch(atlasName)
     end
 
     if atlasName == ""
-        names = fovmanager.atlas.Atlas.available();
-        displayNames = fovmanager.atlas.Atlas.availableDisplayNames();
+        preparedNames = fovmanager.brainglobe.listPreparedAtlases();
+        names = [fovmanager.atlas.Atlas.available(), "brainglobe:" + preparedNames'];
+        displayNames = [fovmanager.atlas.Atlas.availableDisplayNames(), ...
+            "BrainGlobe: " + preparedNames'];
 
         [selection, ok] = listdlg( ...
             "PromptString", "Select a brain atlas:", ...
             "SelectionMode", "single", ...
             "ListString", cellstr(displayNames), ...
-            "ListSize", [280, 80]);
+            "ListSize", [280, 120]);
         if ~ok
             app = fovmanager.App.empty;
             return

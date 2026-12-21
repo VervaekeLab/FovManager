@@ -1,13 +1,5 @@
-classdef TestAtlas < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestAtlas < matlab.unittest.TestCase
 %TestAtlas Verify the brain atlas abstraction and its implementations.
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-        end
-    end
 
     methods (Test)
         function fromNameReturnsRequestedAtlas(testCase)
@@ -111,24 +103,14 @@ classdef TestAtlas < matlab.unittest.TestCase
             testCase.verifyEqual(id, 0);
         end
 
-        function currentFollowsAtlasChoicePreference(testCase)
-            originalChoice = '';
-            if ispref("fovmanager", "atlasChoice")
-                originalChoice = getpref("fovmanager", "atlasChoice");
-            end
-            testCase.addTeardown(@() restoreChoice(originalChoice));
+        function currentFollowsAtlasPreference(testCase)
+            testCase.applyFixture(fixtures.PreferencesFixture());
 
-            setpref("fovmanager", "atlasChoice", "allen")
+            fovmanager.setpref(Atlas="allen")
             testCase.verifyEqual(fovmanager.atlas.Atlas.current().Name, "allen");
 
-            setpref("fovmanager", "atlasChoice", "paxinos")
+            fovmanager.setpref(Atlas="paxinos")
             testCase.verifyEqual(fovmanager.atlas.Atlas.current().Name, "paxinos");
-
-            function restoreChoice(choice)
-                if ~isempty(choice)
-                    setpref("fovmanager", "atlasChoice", choice)
-                end
-            end
         end
 
         function paxinosReportsNoDepthVolume(testCase)
