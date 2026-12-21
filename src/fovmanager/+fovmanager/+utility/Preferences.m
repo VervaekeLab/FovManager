@@ -6,7 +6,7 @@ classdef Preferences < matlab.mixin.CustomDisplay
 %       Atlas (string)                    : Brain atlas the map shows: paxinos, allen or waxholm
 %       Appearance (string)               : Color scheme of the app: light or dark
 %       ShowGrayscaleImages (logical)     : Show brain surface images in grayscale
-%       ShowInjections (logical)          : Show the injection spots of the selected mouse
+%       ShowInjections (logical)          : Show the injection spots of the selected subject
 %       LabelHemisphere (string)          : Hemisphere that map labels are placed on: left or right
 %       AskBeforeDelete (logical)         : Ask for confirmation before deleting a map object
 %       OpaqueBackground (logical)        : Shade the map outside the cranial windows
