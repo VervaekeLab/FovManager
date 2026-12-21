@@ -1982,10 +1982,13 @@ classdef App < handle
 
         function removeSession(obj, sessionIDs)
 
+            % Sessions are removed from the selected FoV.
+            currentFov = obj.selectedObject;
+            assert(isa(currentFov, 'fovmanager.mapobject.FoV'), ...
+                'Cannot remove sessions from the selected object, because it is not a FoV')
+
             % Request sessionIDs from user if no sessionID is provided.
             if nargin < 2
-                % Remove from current Fov.
-                currentFov = obj.selectedObject;
                 currentSessionIDs = {currentFov.listOfSessions.sessionID};
 
                 [IND, ~] = listdlg('ListString', currentSessionIDs, ...
