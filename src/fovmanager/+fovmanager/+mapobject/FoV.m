@@ -247,13 +247,9 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             % Request sessionID from user if no sessionID is provided.
             if nargin < 2
-                sessionIDs = inputdlg('Enter sessionID');
-                if isempty(sessionIDs); return; end
-
-                sessionIDs = strsplit(sessionIDs{1}, ','); % Split by comma (if list was given)
-                sessionIDs = strsplit(sessionIDs{1}, ' '); % Split by comma (if list was given)
-                sessionIDs = strrep(sessionIDs, '''', ''); % Remove extra apostrophes
-                sessionIDs = strrep(sessionIDs, ' ', ''); % Remove extra spaces
+                answer = inputdlg('Enter one or more session IDs, separated by commas or spaces');
+                if isempty(answer); return; end
+                sessionIDs = fovmanager.utility.parseSessionIds(answer{1});
             end
 
             currentSessionIDs = {obj.listOfSessions.sessionID};

@@ -1428,15 +1428,12 @@ classdef App < handle
 
         function sessionIDs = requestSessionIds(obj)
 
-            sessionIDs = inputdlg('Enter sessionID');
-            if isempty(sessionIDs); return; end
-
-            sessionIDs = strsplit(sessionIDs{1}, ','); % Split by comma (if list was given)
-            sessionIDs = strsplit(sessionIDs{1}, ' '); % Split by comma (if list was given)
-            sessionIDs = strrep(sessionIDs, '''', ''); % Remove extra apostrophes
-            sessionIDs = strrep(sessionIDs, ' ', ''); % Remove extra spaces
-
-            % Todo: Sort by valid string.
+            answer = inputdlg('Enter one or more session IDs, separated by commas or spaces');
+            if isempty(answer)
+                sessionIDs = {};
+                return
+            end
+            sessionIDs = fovmanager.utility.parseSessionIds(answer{1});
 
             setup = fovmanager.setup.Configuration.current();
             isValid = cellfun(@(sid) setup.isValidSessionId(sid), sessionIDs);
