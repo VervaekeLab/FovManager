@@ -1,0 +1,54 @@
+name: Run tests
+
+on:
+  push:
+    branches: main
+    paths-ignore:
+      - '*md'
+      - '.github/**'
+
+  pull_request:
+    branches: main
+    paths-ignore:
+      - '*md'
+      - '.github/**'
+
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+  security-events: write
+
+jobs:
+  test-code:
+    name: Analyse and test code
+    uses: ehennestad/matbox-actions/.github/workflows/test-code-workflow.yml@v1
+    with:
+      # Code coverage and code analysis run on this folder and its subfolders
+      source_directory: src
+
+      tests_directory: tests
+
+      # tools/tasks/testToolbox.m installs the requirements before the tests run
+      tools_directory: tools
+
+      matlab_release: latest
+      matlab_use_cache: true
+      matlab_products: >
+        Image_Processing_Toolbox
+
+      # The tests open figures
+      needs_virtual_display: true
+
+      # Badge files committed to every pull request branch would conflict
+      # between the layers of a pull request stack
+      update_badges: false
+      create_test_badge: false
+
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
