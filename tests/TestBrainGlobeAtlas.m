@@ -39,6 +39,35 @@ classdef TestBrainGlobeAtlas < matlab.unittest.TestCase
             testCase.verifyEmpty(dorsalMap.mapBoundary.Tag);
         end
 
+        function subtreeIsProjectedWithTheChosenMerge(testCase)
+            % The options the developer scripts use for the bundled maps.
+            atlasFolder = fixtures.createBrainGlobeAtlas(testCase.AtlasCache);
+            options = {"RootId", 100, "BregmaUm", [500, 0, 400], "AxisLimits", [-1 1 -1 1]};
+
+            parentMap = fovmanager.brainglobe.buildDorsalMap(atlasFolder, ...
+                options{:}, LayerMerge="parentInRoot");
+            unmergedMap = fovmanager.brainglobe.buildDorsalMap(atlasFolder, ...
+                options{:}, LayerMerge="none");
+
+            testCase.verifyEqual(sort(string({parentMap.mapRegions.Tag})), ["MOs", "VISp"]);
+            testCase.verifyEqual(sort(string({unmergedMap.mapRegions.Tag})), ["MOs1", "VISp1"]);
+            testCase.verifyEqual(parentMap.axisLimits, [-1 1 -1 1]);
+            testCase.verifyTrue(parentMap.sourceInfo.bregmaIsKnown);
+            testCase.verifyEqual(parentMap.sourceInfo.bregmaVoxel0Based.AP, 5);
+        end
+
+        function depthVolumeSharesTheMapFrame(testCase)
+            atlasFolder = fixtures.createBrainGlobeAtlas(testCase.AtlasCache);
+
+            dorsalMap = fovmanager.brainglobe.buildDorsalMap(atlasFolder);
+            depthVolume = fovmanager.brainglobe.buildDepthVolume(atlasFolder);
+
+            bregma = dorsalMap.sourceInfo.bregmaVoxel0Based;
+            testCase.verifyEqual(depthVolume.bregmaVoxel, [bregma.AP, bregma.DV, bregma.ML]);
+            testCase.verifyEqual(depthVolume.resolutionMm, dorsalMap.sourceInfo.resolutionMm);
+            testCase.verifyEqual(depthVolume.volumeShape, [10, 6, 8]);
+        end
+
         function shortStructureTableAndUnlistedIdsAreRead(testCase)
             % A structure table of a few rows, as in example_mouse_100um,
             % that does not list every id in the volume (here MOs).
