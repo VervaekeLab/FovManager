@@ -430,8 +430,10 @@ classdef (Abstract) BaseObject < handle
         function hParent = initialize(obj, varargin)
         %initialize Set the record from the constructor inputs, and return the parent
         %
-        %   hParent = initialize(obj, hParent, record) shows record, a
-        %   record in the inventory of hParent, which is the app.
+        %   hParent = initialize(obj, hParent, record) shows record. When
+        %   hParent is the app, the record is in its inventory. When
+        %   hParent is an axes, the object only draws the record, and has
+        %   no inventory.
         %
         %   hParent = initialize(obj, [hParent], S) sets the properties
         %   from S, a struct of the format of earlier versions or a map
@@ -446,12 +448,14 @@ classdef (Abstract) BaseObject < handle
 
             source = varargin{1};
             if isa(source, 'fovmanager.model.Record')
-                if ~isa(hParent, 'fovmanager.App')
-                    error('fovmanager:mapobject:RecordWithoutApp', ...
-                        'A map object shows a record only in the app whose inventory holds it.')
+                if isempty(hParent)
+                    error('fovmanager:mapobject:RecordWithoutParent', ...
+                        'A map object shows a record in the app or in an axes.')
                 end
                 obj.Record = source;
-                obj.Inventory = hParent.Inventory;
+                if isa(hParent, 'fovmanager.App')
+                    obj.Inventory = hParent.Inventory;
+                end
             else
                 obj.fromStruct(source)
             end
