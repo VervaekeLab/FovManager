@@ -586,12 +586,10 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             fovSize = [];
 
-            % Todo: save these options in a file..
-            zoomFactors = [ 1.0000, 1.1250, 1.2500, 1.3750, 1.5000, ...
-                            1.6250, 1.7500, 1.8750, 2.0000, 2.1250, ...
-                            2.2500, 2.3750, 2.5000, 2.6250, 2.7500, ...
-                            2.8750, 3.0000, 4.0000, 5.0000, 6.0000, ...
-                            7.0000, 8.0000, 9.0000, 10.0000 ];
+            % The zoom factors and the size at zoom 1 are those of the
+            % microscope described in the setup file.
+            setup = fovmanager.setup.Configuration.current();
+            zoomFactors = setup.ZoomFactors;
 
             % Create options list
             options = arrayfun(@(z) num2str(z, '%.3f'), zoomFactors, 'uni', 0);
@@ -638,8 +636,8 @@ classdef FoV < fovmanager.mapobject.BaseObject
             end
 
             if isempty(fovSize)
-                % Calculate Fov size
-                fovSize = 1000 / zoomFactor; % in micrometer
+                % Calculate Fov size, [width, height] in micrometer
+                fovSize = setup.FovSizeAtZoomOne / zoomFactor;
             end
         end
 

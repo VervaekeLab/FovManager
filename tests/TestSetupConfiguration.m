@@ -111,6 +111,26 @@ classdef TestSetupConfiguration < matlab.unittest.TestCase
             testCase.verifyFalse(setup.isValidSessionId(""));
         end
 
+        function defaultMicroscopeHasTheDefaultSizeAndZoomFactors(testCase)
+            setup = fovmanager.setup.Configuration.current();
+
+            testCase.verifyEqual(setup.FovSizeAtZoomOne, [1000, 1000]);
+            testCase.verifyEqual(setup.ZoomFactors, [1:0.125:3, 4:10], "AbsTol", 1e-12);
+        end
+
+        function fovSizeCanBeOneNumberOrWidthAndHeight(testCase)
+            filePath = testCase.writeSetupFile("square.json", ...
+                '{"SchemaVersion": 1, "Microscope": {"FovSizeAtZoomOne": 800, "ZoomFactors": [1, 2]}}');
+            setup = fovmanager.setup.Configuration.fromFile(filePath);
+            testCase.verifyEqual(setup.FovSizeAtZoomOne, [800, 800]);
+            testCase.verifyEqual(setup.ZoomFactors, [1, 2]);
+
+            filePath = testCase.writeSetupFile("rectangle.json", ...
+                '{"SchemaVersion": 1, "Microscope": {"FovSizeAtZoomOne": [600, 400]}}');
+            setup = fovmanager.setup.Configuration.fromFile(filePath);
+            testCase.verifyEqual(setup.FovSizeAtZoomOne, [600, 400]);
+        end
+
         function emptyPatternAcceptsAnyIdThatIsNotEmpty(testCase)
             setup = fovmanager.setup.Configuration.current();
 
@@ -132,6 +152,9 @@ classdef TestSetupConfiguration < matlab.unittest.TestCase
                 "text for angle", '{"SchemaVersion": 1, "Microscope": {"ImageOrientation": {"RotationAngle": "x"}}}'
                 "number as flag", '{"SchemaVersion": 1, "Microscope": {"ImageOrientation": {"FlipVertical": 1}}}'
                 "value as object", '{"SchemaVersion": 1, "Microscope": 1}'
+                "negative size",  '{"SchemaVersion": 1, "Microscope": {"FovSizeAtZoomOne": [-1, 1]}}'
+                "three sizes",    '{"SchemaVersion": 1, "Microscope": {"FovSizeAtZoomOne": [1, 2, 3]}}'
+                "no zoom factors", '{"SchemaVersion": 1, "Microscope": {"ZoomFactors": []}}'
             };
 
             for i = 1:height(invalidFiles)
