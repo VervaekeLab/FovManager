@@ -1800,7 +1800,9 @@ classdef App < handle
             newAnnotation = [];
 
             S = fovmanager.mapobject.Annotation.interactiveDialog();
-            if S.radius == 0; return; end
+            if isempty(S)
+                return
+            end
 
             pos = obj.selectMapPosition();
             if isempty(pos); return; end

@@ -22,6 +22,7 @@ classdef TestDependencyBoundary < matlab.unittest.TestCase
             "loaddata",             "loaddata(sessionID)"
             "GetGoogleSpreadsheet", "GetGoogleSpreadsheet(docId)"
             "imviewer\(",           "imviewer(imageData)"
+            "(?<![\w.])tools\.\w",  "tools.editStruct(S)"
         ]
     end
 
