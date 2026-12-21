@@ -2976,7 +2976,7 @@ classdef App < handle
             helpfig.Color = S.FigureBackgroundColor;
             helpfig.MenuBar = 'none';
             helpfig.NumberTitle = 'off';
-            helpfig.Name = 'Help for fovmanager';
+            helpfig.Name = 'Help for FovManager';
 
             % Create an axes to plot text in
             ax = axes('Parent', helpfig, 'Position', [0,0,1,1]);
@@ -2985,7 +2985,7 @@ classdef App < handle
 
             % Specify messages. \b is custom formatting for bold text
             messages = {...
-                'Click >here< to go to fovmanager Wiki (under construction)\n', ...
+                'Click >here< to open the FovManager repository\n', ...
                 ...
                 '\bGet Started', ...
                 [char(1161), '   Add new mice using the "+" button in the upper right corner'], ...
@@ -3050,7 +3050,8 @@ classdef App < handle
         end
 
         function openWiki()
-            web('https://github.uio.no/VervaekeLab/fovmanager/wiki', '-browser')
+        % openWiki - Open the FovManager repository on GitHub in the system browser
+            web('https://github.com/VervaekeLab/FovManager', '-browser')
         end
 
         % Methods to plot the brain map and
