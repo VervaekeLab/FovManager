@@ -164,7 +164,7 @@ classdef App < handle
             end
 
             % Close figure
-            closereq
+            delete(obj.hFigure)
 
             % Delete obj
             delete(obj)
@@ -1400,8 +1400,6 @@ classdef App < handle
                     if isempty(event.Modifier)
                         obj.saveCurrentDisplay()
                     end
-                case 'backspace'
-                    obj.selectedObject.delete()
 
                 case 'h'
                     if any(contains(event.Modifier, {'shift'}))
@@ -1826,7 +1824,9 @@ classdef App < handle
             newAnnotation = [];
 
             S = fovmanager.mapobject.Annotation.interactiveDialog();
-            if S.radius == 0; return; end
+            if isempty(S)
+                return
+            end
 
             pos = obj.selectMapPosition();
             if isempty(pos); return; end
@@ -2025,6 +2025,10 @@ classdef App < handle
             % Ignore sessions that are already part of the FoV
             ignore = currentFov.containsSession(sessionIDs);
             sessionIDs = sessionIDs(~ignore);
+            if isempty(sessionIDs)
+                obj.msgBox.displayMessage('The FoV already has every session entered', 2)
+                return
+            end
 
             obj.msgBox.displayMessage('Loading data for session(s)')
             sessionObjects = obj.createSessionObjects(sessionIDs);
@@ -2036,10 +2040,13 @@ classdef App < handle
 
         function removeSession(obj, sessionIDs)
 
+            % Sessions are removed from the selected FoV.
+            currentFov = obj.selectedObject;
+            assert(isa(currentFov, 'fovmanager.mapobject.FoV'), ...
+                'Cannot remove sessions from the selected object, because it is not a FoV')
+
             % Request sessionIDs from user if no sessionID is provided.
             if nargin < 2
-                % Remove from current Fov.
-                currentFov = obj.selectedObject;
                 currentSessionIDs = {currentFov.listOfSessions.sessionID};
 
                 [IND, ~] = listdlg('ListString', currentSessionIDs, ...
@@ -2361,8 +2368,13 @@ classdef App < handle
                 objectZoomXLim = centerX + [-zF, zF] .* uim.utility.range(hTmp.XData);
                 objectZoomYLim = centerY + [-zF, zF] .* uim.utility.range(hTmp.YData);
 
-                if objectZoomYLim(1) < -9 || objectZoomYLim(2) > 7
-                    obj.resetZoom(); return
+                % Reset instead of zooming when the object's zoom box
+                % extends beyond the y limits of the selected atlas' map.
+                mapLimits = obj.Atlas.getAxisLimits();
+                mapYLim = mapLimits(3:4);
+                if objectZoomYLim(1) < mapYLim(1) || objectZoomYLim(2) > mapYLim(2)
+                    obj.resetZoom()
+                    return
                 end
 
                 if arAxes < arObject % Width of x-axis is limiting factor
@@ -2935,7 +2947,7 @@ classdef App < handle
             helpfig.Color = S.FigureBackgroundColor;
             helpfig.MenuBar = 'none';
             helpfig.NumberTitle = 'off';
-            helpfig.Name = 'Help for fovmanager';
+            helpfig.Name = 'Help for FovManager';
 
             % Create an axes to plot text in
             ax = axes('Parent', helpfig, 'Position', [0,0,1,1]);
@@ -2944,7 +2956,7 @@ classdef App < handle
 
             % Specify messages. \b is custom formatting for bold text
             messages = {...
-                'Click >here< to go to fovmanager Wiki (under construction)\n', ...
+                'Click >here< to open the FovManager repository\n', ...
                 ...
                 '\bGet Started', ...
                 [char(1161), '   Add new subjects from the Inventory menu'], ...
@@ -3007,7 +3019,8 @@ classdef App < handle
         end
 
         function openWiki()
-            web('https://github.uio.no/VervaekeLab/fovmanager/wiki', '-browser')
+        % openWiki - Open the FovManager repository on GitHub in the system browser
+            web('https://github.com/VervaekeLab/FovManager', '-browser')
         end
 
         % Methods to plot the brain map and

@@ -531,27 +531,36 @@ classdef FoV < fovmanager.mapobject.BaseObject
 
             % Create options list
             options = arrayfun(@(z) num2str(z, '%.3f'), zoomFactors, 'uni', 0);
-            options = cat(2, {'Load ini-file', 'Load sData'}, options, {'Other Zoom', 'Custom Size'});
+            options = cat(2, options, {'Read from Session...', 'Other Zoom', 'Custom Size'});
 
             % Prompt user to select among options
             [selectedInd, tf] = listdlg(...
                     'PromptString', 'Select Zoom Factor:', ...
                     'SelectionMode', 'single', ...
                     'ListString', options, ...
-                    'ListSize', [100, 340]);
+                    'ListSize', [150, 340]);
             if ~tf; return; end
             choice = options{selectedInd};
 
             % Find zoomfactor based on choice
             switch choice
-                case 'Load ini-file'
-                    folderPath = uigetdir();
-                    S = getSciScanMetaData(folderPath);
-                    zoomFactor = S.zoomFactor;
+                case 'Read from Session...'
+                    answer = inputdlg("Enter the ID of a session to read the FoV size from");
+                    if isempty(answer)
+                        return
+                    end
+                    sessionID = strtrim(answer{1});
+                    if isempty(sessionID)
+                        return
+                    end
 
-                case 'Load sData'
-                    error('Not implemented')
-                    % Todo
+                    try
+                        fovSize = fovmanager.mapobject.FoV.readSizeFromSession(sessionID);
+                    catch ME
+                        errordlg(ME.message, "Could not read the FoV size")
+                        return
+                    end
+
                 case 'Other Zoom'
                     input = inputdlg('Enter Zoom Factor');
                     if isempty(input); return; end
@@ -568,6 +577,32 @@ classdef FoV < fovmanager.mapobject.BaseObject
                 % Calculate Fov size, [width, height] in micrometer
                 fovSize = setup.FovSizeAtZoomOne / zoomFactor;
             end
+        end
+
+        function fovSize = readSizeFromSession(sessionID)
+        %readSizeFromSession Read the FoV size of a session in micrometers.
+        %
+        %   fovSize = fovmanager.mapobject.FoV.readSizeFromSession(sessionID)
+        %   loads the "fovSize" data of the session with
+        %   fovmanager.fileio.getdata and returns it in micrometers.
+        %
+        %   Raises fovmanager:mapobject:EmptyFovSize when the data
+        %   loader returns an empty fovSize. Errors raised by
+        %   fovmanager.fileio.getdata are not caught.
+
+            arguments
+                sessionID (1,1) string
+            end
+
+            data = fovmanager.fileio.getdata(sessionID, "fovSize");
+            if isempty(data.fovSize)
+                error("fovmanager:mapobject:EmptyFovSize", ...
+                    "The data loader gave no FoV size for session %s.", sessionID)
+            end
+
+            % The data loader gives the FoV size in mm.
+            micrometersPerMillimeter = 1000;
+            fovSize = data.fovSize * micrometersPerMillimeter;
         end
     end
 end

@@ -94,8 +94,7 @@ methods
 
         switch keyword
             case 'class'
-                displayName = fovmanager.utility.varname2label(class(obj));
-                displayName = strrep(displayName, 'fovmanager.mapobject.', '');
+                displayName = char(fovmanager.utility.varname2label(class(obj)));
             otherwise
                 displayName = 'Injection';
         end
@@ -105,7 +104,7 @@ methods
 
     function createContextMenu(obj, fmHandle)
 
-        m = uicontextmenu;
+        m = uicontextmenu(fmHandle.hFigure);
 
         mitem = uimenu(m, 'Text', 'Set Color');
 
