@@ -319,6 +319,24 @@ classdef Inventory < handle
     end
 
     methods (Static)
+        function obj = loadDefault()
+        %loadDefault - Load the inventory named by the DefaultInventoryFile preference
+        %   inventory = fovmanager.Inventory.loadDefault() loads the file
+        %   that the DefaultInventoryFile preference names. It raises
+        %   fovmanager:Inventory:NoDefaultInventory if the preference is
+        %   empty or names a file that does not exist.
+        %
+        %   See also fovmanager.setpref
+
+            filePath = fovmanager.getpref("DefaultInventoryFile");
+            if filePath == "" || ~isfile(filePath)
+                error("fovmanager:Inventory:NoDefaultInventory", ...
+                    "No default inventory file is set, or it does not exist (""%s""). " + ...
+                    "Set one with fovmanager.setpref(DefaultInventoryFile=filePath).", filePath)
+            end
+            obj = fovmanager.Inventory.load(filePath);
+        end
+
         function obj = load(filePath)
         %load - Load an inventory from a MAT-file
         %   inventory = fovmanager.Inventory.load(filePath) reads an

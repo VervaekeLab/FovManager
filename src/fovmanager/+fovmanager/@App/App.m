@@ -2739,80 +2739,39 @@ classdef App < handle
                 pathStr (1,1) string
             end
 
+            fovmanager.internal.warnDeprecated("fovmanager.App.setDefaultDatabase", ...
+                "fovmanager.setpref(DefaultInventoryFile=filePath)")
             fovmanager.setpref(DefaultInventoryFile=pathStr)
         end
 
         % % % Methods to get things out of the default database
 
         function Db = getDefaultDatabase()
-            defaultFilePath = fovmanager.getpref("DefaultInventoryFile");
-            if defaultFilePath ~= "" && isfile(defaultFilePath)
-                S2 = load(defaultFilePath);
-                Db = S2.fovDb;
-            end
+            fovmanager.internal.warnDeprecated("fovmanager.App.getDefaultDatabase", ...
+                "fovmanager.Inventory.loadDefault")
+            Db = fovmanager.App.legacyGetDefaultDatabase();
         end
 
         function Db = getDatabase(dbPath)
-            S2 = load(dbPath);
-            Db = S2.fovDb;
+            fovmanager.internal.warnDeprecated("fovmanager.App.getDatabase", ...
+                "fovmanager.Inventory.load")
+            Db = fovmanager.App.legacyGetDatabase(dbPath);
         end
 
         function fovArray = findFovFromSession(sessionIDs, database)
-
-            fovArray = [];
-%            fovArray = fovmanager.mapobject.FoV.empty(numel(sessionIDs), 0);
-            % Load settings file and get default fov database
-            if nargin < 2 || isempty(database)
-                database = fovmanager.App.getDefaultDatabase;
+            fovmanager.internal.warnDeprecated("fovmanager.App.findFovFromSession", ...
+                "the findSession or sessionTable method of fovmanager.Inventory")
+            if nargin < 2
+                database = [];
             end
-
-            if isa(database, 'struct'); database = {database}; end
-            if isa(sessionIDs, 'char'); sessionIDs = {sessionIDs}; end %ad hoc to accept char and cell array of sessionIDs
-
-            for iSession = 1:numel(sessionIDs)
-
-                sessionID = sessionIDs{iSession};
-
-                for iDb = 1:numel(database)
-                    fovDb = database{iDb};
-
-                    currentMId = sessionID(2:5);
-
-                    miceIDs = cellfun(@(s) sprintf('%04d', str2double(s)), {fovDb.MouseId}, 'uni', 0);
-                    mInd = contains(miceIDs, currentMId);
-
-                    if sum(mInd)==0; continue; end
-
-                    wInd = 1; % Assume there is only one window (NB!)
-
-                    fInd = [];
-                    for iFov = 1:numel(fovDb(mInd).Windows(wInd).fovArray)
-                        sList = fovDb(mInd).Windows(wInd).fovArray(iFov).listOfSessions;
-                        if isempty(sList)
-                            continue
-                        else
-                            tf = any(contains({sList.sessionID}, sessionID));
-                            if tf
-                                fInd = iFov;
-                                break
-                            end
-                        end
-                    end
-
-                    if ~isempty(fInd)
-                        % Find mouse and fov from sessionID
-                        thisFov = fovDb(mInd).Windows(wInd).fovArray(fInd);
-                       %fovArray(iSession) = thisFov;
-                        fovArray = cat(2, fovArray, thisFov);
-%                         break % if we got this far
-                    end
-                end
-            end
+            fovArray = fovmanager.App.legacyFindFovFromSession(sessionIDs, database);
         end
 
         function mapCoords = getRoiMapCoordinates(sessionID, fovDb)
+            fovmanager.internal.warnDeprecated("fovmanager.App.getRoiMapCoordinates", ...
+                "the getRoiMapCoordinates method of fovmanager.model.FieldOfView")
 
-            thisFov = fovmanager.App.findFovFromSession(sessionID(1:end-4), fovDb);
+            thisFov = fovmanager.App.legacyFindFovFromSession(sessionID(1:end-4), fovDb);
 
             % Turn into object
             if ~isa(thisFov, 'fovmanager.mapobject.FoV')
@@ -2824,6 +2783,8 @@ classdef App < handle
         end
 
         function fovCenter = getFovCenter(sessionID)
+            fovmanager.internal.warnDeprecated("fovmanager.App.getFovCenter", ...
+                "the sessionTable method of fovmanager.Inventory")
 
             % sessionID = validateSessionID(sessionID, 'any'); Non-existent
             % function. Todo: Find function or remove
@@ -2831,13 +2792,15 @@ classdef App < handle
 
             fovCenter = nan(numSessions, 2);
 
-            thisFov = fovmanager.App.findFovFromSession(sessionID);
+            thisFov = fovmanager.App.legacyFindFovFromSession(sessionID);
             if isempty(thisFov); return; end
 
             fovCenter = cat(1, thisFov.center);
         end
 
         function fovLabel = getFovLabel(sessionID)
+            fovmanager.internal.warnDeprecated("fovmanager.App.getFovLabel", ...
+                "fovmanager.atlas.getFovRegions")
 
             % Todo: Merge this with another function.
 
@@ -2847,7 +2810,7 @@ classdef App < handle
 
             fovLabel = cell(numSessions, 1);
 
-            allFovs = fovmanager.App.findFovFromSession(sessionID);
+            allFovs = fovmanager.App.legacyFindFovFromSession(sessionID);
             if isempty(allFovs); return; end
 
             tmpFig = fovmanager.view.openAtlas("paxinos", "Visibility", "invisible");
@@ -2913,28 +2876,15 @@ classdef App < handle
         end
 
         function thisWindow = getWindow(sessionID, varargin)
-
-            param = struct('dbPath', 'default');
-            param = uim.utility.parseNameValue(param, varargin{:});
-
-            if strcmp(param.dbPath, 'default')
-                fovDb = fovmanager.App.getDefaultDatabase;
-            else
-                fovDb = fovmanager.App.getDatabase(param.dbPath);
-            end
-
-            currentMId = sessionID(2:5);
-
-            miceIDs = cellfun(@(s) sprintf('%04d', str2double(s)), {fovDb.MouseId}, 'uni', 0);
-            mInd = contains(miceIDs, currentMId);
-
-            % Load settings file and get default fov database
-            wInd = 1; % Assume there is only one window (NB!)
-            thisWindow = fovDb(mInd).Windows(wInd);
+            fovmanager.internal.warnDeprecated("fovmanager.App.getWindow", ...
+                "the findSession method of fovmanager.Inventory")
+            thisWindow = fovmanager.App.legacyGetWindow(sessionID, varargin{:});
         end
 
         function windowCoords = getWindowCoords(sessionID)
-            thisWindow = fovmanager.App.getWindow(sessionID);
+            fovmanager.internal.warnDeprecated("fovmanager.App.getWindowCoords", ...
+                "the findSession method of fovmanager.Inventory")
+            thisWindow = fovmanager.App.legacyGetWindow(sessionID);
             windowCoords = thisWindow.edge;
         end
 
@@ -3113,7 +3063,7 @@ classdef App < handle
             opt = uim.utility.parseNameValue(def, varargin{:});
 
             % Plot window
-            thisWindow = fovmanager.App.getWindow(sessionID);
+            thisWindow = fovmanager.App.legacyGetWindow(sessionID);
 
             hold(ax, 'on')
             hWin = fovmanager.mapobject.CranialWindow(ax, thisWindow);
@@ -3150,7 +3100,7 @@ classdef App < handle
 
             for i = 1:numSessions
 
-                thisFov = fovmanager.App.findFovFromSession(sessionID{i}(1:end-4)); % Todo: might exclude last part of sessionID
+                thisFov = fovmanager.App.legacyFindFovFromSession(sessionID{i}(1:end-4)); % Todo: might exclude last part of sessionID
 
                 xCoords = thisFov.edge(:, 1);
                 yCoords = thisFov.edge(:, 2);
@@ -3203,6 +3153,92 @@ classdef App < handle
 
             ax.XLim = origXLim + uim.utility.range(origXLim) .* [-0.01, 0.01];
             ax.YLim = origYLim + uim.utility.range(origYLim) .* [-0.01, 0.01];
+        end
+    end
+
+    methods (Static, Access = private)
+        function Db = legacyGetDefaultDatabase()
+            Db = fovmanager.internal.inventoryToVersionOneStruct( ...
+                fovmanager.Inventory.loadDefault());
+        end
+
+        function Db = legacyGetDatabase(dbPath)
+            Db = fovmanager.internal.inventoryToVersionOneStruct( ...
+                fovmanager.Inventory.load(dbPath));
+        end
+
+        function fovArray = legacyFindFovFromSession(sessionIDs, database)
+
+            fovArray = [];
+%            fovArray = fovmanager.mapobject.FoV.empty(numel(sessionIDs), 0);
+            % Load settings file and get default fov database
+            if nargin < 2 || isempty(database)
+                database = fovmanager.App.legacyGetDefaultDatabase();
+            end
+
+            if isa(database, 'struct'); database = {database}; end
+            if isa(sessionIDs, 'char'); sessionIDs = {sessionIDs}; end %ad hoc to accept char and cell array of sessionIDs
+
+            for iSession = 1:numel(sessionIDs)
+
+                sessionID = sessionIDs{iSession};
+
+                for iDb = 1:numel(database)
+                    fovDb = database{iDb};
+
+                    currentMId = sessionID(2:5);
+
+                    miceIDs = cellfun(@(s) sprintf('%04d', str2double(s)), {fovDb.MouseId}, 'uni', 0);
+                    mInd = contains(miceIDs, currentMId);
+
+                    if sum(mInd)==0; continue; end
+
+                    wInd = 1; % Assume there is only one window (NB!)
+
+                    fInd = [];
+                    for iFov = 1:numel(fovDb(mInd).Windows(wInd).fovArray)
+                        sList = fovDb(mInd).Windows(wInd).fovArray(iFov).listOfSessions;
+                        if isempty(sList)
+                            continue
+                        else
+                            tf = any(contains({sList.sessionID}, sessionID));
+                            if tf
+                                fInd = iFov;
+                                break
+                            end
+                        end
+                    end
+
+                    if ~isempty(fInd)
+                        % Find mouse and fov from sessionID
+                        thisFov = fovDb(mInd).Windows(wInd).fovArray(fInd);
+                       %fovArray(iSession) = thisFov;
+                        fovArray = cat(2, fovArray, thisFov);
+%                         break % if we got this far
+                    end
+                end
+            end
+        end
+
+        function thisWindow = legacyGetWindow(sessionID, varargin)
+
+            param = struct('dbPath', 'default');
+            param = uim.utility.parseNameValue(param, varargin{:});
+
+            if strcmp(param.dbPath, 'default')
+                fovDb = fovmanager.App.legacyGetDefaultDatabase();
+            else
+                fovDb = fovmanager.App.legacyGetDatabase(param.dbPath);
+            end
+
+            currentMId = sessionID(2:5);
+
+            miceIDs = cellfun(@(s) sprintf('%04d', str2double(s)), {fovDb.MouseId}, 'uni', 0);
+            mInd = contains(miceIDs, currentMId);
+
+            % Load settings file and get default fov database
+            wInd = 1; % Assume there is only one window (NB!)
+            thisWindow = fovDb(mInd).Windows(wInd);
         end
     end
 end

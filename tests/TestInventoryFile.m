@@ -10,6 +10,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
             repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
             sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(repositoryRoot, "tests")));
         end
     end
 
@@ -50,7 +51,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
 
         function versionOneFileIsNotOverwrittenUnlessAsked(testCase)
             filePath = fullfile(testCase.TemporaryFolder, "old.mat");
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             save(filePath, "fovDb")
             inventory = fovmanager.Inventory.load(filePath);
 
@@ -76,7 +77,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function versionOneDatabaseIsConverted(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
 
             inventory = fovmanager.internal.readInventoryV1(fovDb);
 
@@ -105,7 +106,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function fovImageEqualToItsSessionImageIsStoredOnce(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
 
             inventory = fovmanager.internal.readInventoryV1(fovDb);
 
@@ -118,7 +119,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function sessionInSeveralMiceIsKeptAndReported(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             fovDb(2).Windows.fovArray.listOfSessions(end+1) = ...
                 fovDb(1).Windows.fovArray.listOfSessions(1);
 
@@ -131,7 +132,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function sessionListedTwiceInAFovIsKeptOnce(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             sessions = fovDb(1).Windows.fovArray.listOfSessions;
             fovDb(1).Windows.fovArray.listOfSessions = [sessions, sessions(1)];
 
@@ -143,7 +144,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function olderFieldNamesAndFormsAreRead(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             fovDb = rmfield(fovDb, ["HeadbarLabel", "Annotations"]);
             window = fovDb(1).Windows;
             window.brainSurfaceImage = window.image;
@@ -165,7 +166,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function injectionsAndAnnotationsAreConverted(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             fovDb(1).Injections = struct("name", 'AAV-GCaMP', "color", 'r', "spread", 200, ...
                 "volume", 100, "depth", '300', "center", [1, -1], "shape", 'sphere', ...
                 "edge", zeros(0, 2), "image", [], "alpha", [], ...
@@ -188,7 +189,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function textThatIsNotANumberIsReported(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             fovDb(1).Injections = struct("name", 'AAV', "color", 'r', "spread", 200, ...
                 "volume", 100, "depth", 'deep', "center", [1, -1]);
 
@@ -200,7 +201,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function numericMouseIdBecomesText(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             fovDb(2).MouseId = 567;
 
             inventory = fovmanager.internal.readInventoryV1(fovDb);
@@ -209,7 +210,7 @@ classdef TestInventoryFile < matlab.unittest.TestCase
         end
 
         function duplicateMouseIdIsRejected(testCase)
-            fovDb = TestInventoryFile.createVersionOneDatabase();
+            fovDb = fixtures.createVersionOneDatabase();
             fovDb(2).MouseId = fovDb(1).MouseId;
 
             testCase.verifyError(@() fovmanager.internal.readInventoryV1(fovDb), ...
@@ -236,31 +237,5 @@ classdef TestInventoryFile < matlab.unittest.TestCase
             inventory.add(fovmanager.model.Annotation("1234", Name="note", AlwaysShow=true));
         end
 
-        function fovDb = createVersionOneDatabase()
-        %createVersionOneDatabase Two mice saved the way earlier versions saved them
-            orientation = struct("isMirroredX", 0, "isMirroredY", 0, "theta", -90);
-            sessions = struct("sessionID", {'m1234-20240131-01', 'm1234-20240201-01'}, ...
-                "nRois", {42, []}, "depth", {250, []}, "fovImage", {uint8(magic(4)), uint8(eye(4) * 2)});
-            fov = struct("alpha", [], "center", [2.2, -3.1], "currentSession", 'm1234-20240131-01', ...
-                "depth", [240, 260], "edge", [2 -3; 2.4 -3; 2.4 -3.2; 2 -3.2], "image", uint8(magic(4)), ...
-                "listOfSessions", sessions, "nRois", 42, "orientation", orientation, "shape", 'square');
-            window = struct("alpha", [], "brainSurfaceAlphaMap", true(4), "center", [2, -3], ...
-                "edge", [1 -3; 2 -2; 3 -3], "image", uint8(ones(4, 4, 3)), ...
-                "orientation", orientation, "shape", 'Round 2.5mm', "fovArray", fov);
-
-            secondFov = fov;
-            secondFov.currentSession = 'm0567-20240305-01';
-            secondFov.image = uint8(eye(4));
-            secondFov.depth = [];
-            secondFov.listOfSessions = struct("sessionID", 'm0567-20240305-01', "nRois", 10, ...
-                "depth", 100, "fovImage", uint8(magic(4) + 1));
-            secondWindow = window;
-            secondWindow.shape = 'Trapezoidal 3x5mm';
-            secondWindow.fovArray = secondFov;
-
-            fovDb = struct("MouseId", {'1234', '567'}, "HeadbarLabel", {'HB-7', ''}, ...
-                "Windows", {window, secondWindow}, "Injections", {struct.empty, struct.empty}, ...
-                "Annotations", {struct.empty, struct.empty});
-        end
     end
 end
