@@ -3,10 +3,6 @@ classdef InjectionSpot < fovmanager.mapobject.BaseObject
 %     injectionVolume in nanoliters
 %     r = nthroot(injectionVolume * 1e6 * 3/(4*pi), 3); r in um.
 
-properties (Constant, Transient)
-    virusGDocId = '1te_CKmnTH1naKTsiM0BYB0ivZ7mzZkFBiFj6EELgiqI'
-end
-
 properties (Dependent)
     name    % Name of the virus or other substance
     color   % Color shown on the map
@@ -314,10 +310,6 @@ methods (Static)
     function spread = estimateSpread(volume)
     %estimateSpread Radius in um of a sphere of a volume in nl
         spread = nthroot(volume * 1e6 * 3/(4*pi), 3);
-    end
-
-    function virusNames = retrieveVirusNames()
-        virusNames = cell(0, 1);
     end
 
     function answers = requestVirusInfo()
