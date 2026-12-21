@@ -164,7 +164,7 @@ classdef App < handle
             end
 
             % Close figure
-            closereq
+            delete(obj.hFigure)
 
             % Delete obj
             delete(obj)
