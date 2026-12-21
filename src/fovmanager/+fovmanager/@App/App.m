@@ -1218,8 +1218,11 @@ classdef App < handle
                 end
             end
 
-            % Set the subject selection to "No Selection" (index 0)
+            % Set the subject selection to "No Selection" (index 0). Each
+            % window was the selected object while its FoVs were added, so
+            % clear the selection too.
             obj.changeSelectedSubject(0)
+            obj.selectedObject = [];
             obj.isSaved = true;
 
             uistack(obj.hObjectInformation, 'top')
