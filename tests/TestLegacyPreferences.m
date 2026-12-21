@@ -101,6 +101,26 @@ classdef TestLegacyPreferences < matlab.unittest.TestCase
             testCase.verifyEqual(TestLegacyPreferences.getActiveValue("FigureLocation"), [200, 100]);
         end
 
+        function changedOrientationIsReportedNotImported(testCase)
+            legacySettings = TestLegacyPreferences.getLegacyDefaultSettings();
+            legacySettings.fovOrientation.flipVertical = true;
+            legacySettings.fovOrientation.rotationAngle = 0;
+            TestLegacyPreferences.saveLegacyPreferences(settings=legacySettings);
+
+            importedNames = testCase.verifyWarning( ...
+                @() fovmanager.internal.importLegacyPreferences(), ...
+                "fovmanager:Preferences:LegacyOrientationNotImported");
+
+            testCase.verifyEmpty(importedNames);
+        end
+
+        function defaultOrientationIsNotReported(testCase)
+            TestLegacyPreferences.saveLegacyPreferences( ...
+                settings=TestLegacyPreferences.getLegacyDefaultSettings());
+
+            testCase.verifyWarningFree(@() fovmanager.internal.importLegacyPreferences());
+        end
+
         function missingFieldsAreSkipped(testCase)
             % Earlier versions saved fewer settings.
             TestLegacyPreferences.saveLegacyPreferences( ...

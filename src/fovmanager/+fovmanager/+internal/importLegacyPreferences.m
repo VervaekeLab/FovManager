@@ -16,6 +16,12 @@ function importedNames = importLegacyPreferences()
 %   a warning with the identifier
 %   fovmanager:Preferences:LegacyValueNotImported names it.
 %
+%   The saved orientation of new FoVs is a property of the microscope,
+%   which a setup file describes, so it is not imported. If it differs
+%   from the default setup, the warning
+%   fovmanager:Preferences:LegacyOrientationNotImported says how to write
+%   it in a setup file.
+%
 %   See also fovmanager.utility.Preferences, getpref
 
     importedNames = strings(1, 0);
@@ -74,9 +80,45 @@ function importedNames = importLegacyPreferences()
                 importedNames(end+1) = settingName; %#ok<AGROW>
             end
         end
+
+        warnIfOrientationDiffers(legacyValues)
     end
 
     importedSetting.PersonalValue = true;
+end
+
+function warnIfOrientationDiffers(legacyValues)
+% warnIfOrientationDiffers - Warn about a saved FoV orientation that is not the default
+    [hasValue, orientation] = readLegacyValue(legacyValues, ["settings", "fovOrientation"]);
+    if ~hasValue || ~isstruct(orientation)
+        return
+    end
+
+    defaultSetup = fovmanager.setup.Configuration.fromFile( ...
+        fovmanager.setup.Configuration.getDefaultFilePath());
+    fieldMap = {
+        "flipHorizontal", "FlipHorizontal", defaultSetup.ImageFlipHorizontal
+        "flipVertical",   "FlipVertical",   defaultSetup.ImageFlipVertical
+        "rotationAngle",  "RotationAngle",  defaultSetup.ImageRotationAngle
+    };
+
+    setupFields = strings(0, 1);
+    for i = 1:height(fieldMap)
+        [legacyName, setupName, defaultValue] = fieldMap{i, :};
+        if isfield(orientation, legacyName) && ~isequal(orientation.(legacyName), defaultValue)
+            setupFields(end+1, 1) = sprintf("""%s"": %s", setupName, ...
+                jsonencode(orientation.(legacyName))); %#ok<AGROW>
+        end
+    end
+
+    if ~isempty(setupFields)
+        warning("fovmanager:Preferences:LegacyOrientationNotImported", ...
+            "The FoV orientation saved by an earlier version differs from the " + ...
+            "default setup and is not imported. To keep it, write a setup file " + ...
+            "with Microscope.ImageOrientation set to {%s}, and select the file " + ...
+            "with fovmanager.setpref(SetupFile=filePath). See the help of " + ...
+            "fovmanager.setup.Configuration for the format.", strjoin(setupFields, ", "))
+    end
 end
 
 function [hasValue, value] = readLegacyValue(legacyValues, legacyPath)

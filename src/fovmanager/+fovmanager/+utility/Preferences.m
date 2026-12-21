@@ -12,6 +12,7 @@ classdef Preferences < matlab.mixin.CustomDisplay
 %       OpaqueBackground (logical)        : Shade the map outside the cranial windows
 %       DefaultInventoryFile (string)     : Inventory file to load and save by default
 %       UseDefaultInventoryFile (logical) : Load and save DefaultInventoryFile without asking for a file
+%       SetupFile (string)                : Setup file of the lab's equipment; empty for the default setup
 %
 %   A value set here is the personal value of a MATLAB setting under
 %   settings().fovmanager, which MATLAB saves for later sessions. The
@@ -30,7 +31,7 @@ classdef Preferences < matlab.mixin.CustomDisplay
 %       reset             - Return every preference to its default value
 %
 %   See also fovmanager.getpref, fovmanager.setpref,
-%   fovmanager.internal.createFactoryTree
+%   fovmanager.internal.createFactoryTree, fovmanager.setup.Configuration
 
     % Each preference is also a setting declared in
     % fovmanager.internal.createFactoryTree. No preference may be named
@@ -45,6 +46,7 @@ classdef Preferences < matlab.mixin.CustomDisplay
         OpaqueBackground (1,1) logical
         DefaultInventoryFile (1,1) string
         UseDefaultInventoryFile (1,1) logical
+        SetupFile (1,1) string
     end
 
     properties (Constant, Hidden)
@@ -122,6 +124,14 @@ classdef Preferences < matlab.mixin.CustomDisplay
 
         function obj = set.UseDefaultInventoryFile(obj, value)
             obj.writeValue("UseDefaultInventoryFile", value)
+        end
+
+        function value = get.SetupFile(obj)
+            value = obj.readValue("SetupFile");
+        end
+
+        function obj = set.SetupFile(obj, value)
+            obj.writeValue("SetupFile", value)
         end
 
         function setTemporaryValue(obj, preferenceValues)

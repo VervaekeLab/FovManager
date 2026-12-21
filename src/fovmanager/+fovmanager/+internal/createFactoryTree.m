@@ -56,6 +56,10 @@ function factoryTree = createFactoryTree()
         FactoryValue=false, Hidden=false, ...
         ValidationFcn=@matlab.settings.mustBeLogicalScalar);
 
+    addSetting(factoryTree, "SetupFile", ...
+        FactoryValue="", Hidden=false, ...
+        ValidationFcn=@matlab.settings.mustBeStringScalar);
+
     % Hidden settings hold what the app keeps between sessions without the
     % user choosing it, so fovmanager.utility.Preferences does not expose
     % them.

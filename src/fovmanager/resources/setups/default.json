@@ -1,0 +1,11 @@
+{
+    "SchemaVersion": 1,
+    "Name": "Default setup",
+    "Microscope": {
+        "ImageOrientation": {
+            "FlipHorizontal": false,
+            "FlipVertical": false,
+            "RotationAngle": -90
+        }
+    }
+}
