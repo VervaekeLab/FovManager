@@ -14,6 +14,10 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         boundaryColor = 'k';
     end
 
+    properties (Transient, SetAccess = private)
+        ShowGrayscaleImage (1,1) logical = false % Show the brain surface image in grayscale
+    end
+
     methods
 
         function obj = CranialWindow(varargin)
@@ -263,7 +267,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             hEdge = findobj(obj.guiHandle, 'Tag', 'Window Outline');
 
             if isempty(hIm)
-                hIm = image(obj.image, 'XData', xData, 'YData', yData, 'Parent', obj.guiHandle);
+                hIm = image(obj.getDisplayImage(), 'XData', xData, 'YData', yData, 'Parent', obj.guiHandle);
                 hIm.AlphaData = flipud(alphaData)*0.6;
                 hIm.Tag = 'Brain Surface Image';
                 hIm.HitTest = 'off';
@@ -279,7 +283,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
                 end
 
             else
-                hIm.CData = obj.image;
+                hIm.CData = obj.getDisplayImage();
 
                 hIm.XData = xData;
                 hIm.YData = yData;
@@ -590,6 +594,24 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             end
         end
 
+        function setGrayscaleImage(obj, showGrayscale)
+        %setGrayscaleImage Show the brain surface image in grayscale or in color
+        %   setGrayscaleImage(obj, showGrayscale) sets ShowGrayscaleImage and
+        %   redraws the image if one is shown. The stored image keeps its
+        %   colors either way.
+
+            arguments
+                obj (1,1) fovmanager.mapobject.CranialWindow
+                showGrayscale (1,1) logical
+            end
+
+            obj.ShowGrayscaleImage = showGrayscale;
+
+            if ~isempty(obj.image) && ~isempty(obj.guiHandle) && isvalid(obj.guiHandle)
+                obj.updateImage()
+            end
+        end
+
         function setWindowAlpha(obj, alphaValue)
             h = findobj(obj.guiHandle, 'type', 'patch');
             h.FaceAlpha = alphaValue;
@@ -733,12 +755,25 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
         % % % % Plot Functions
 
+        function displayImage = getDisplayImage(obj)
+        %getDisplayImage The brain surface image in the color mode to show
+
+            displayImage = obj.image;
+
+            if obj.ShowGrayscaleImage && ~isempty(displayImage)
+                % Averaging returns doubles on the scale of the image class,
+                % so cast back for an integer image to keep its intensities.
+                grayImage = cast(mean(displayImage, 3), 'like', displayImage);
+                displayImage = repmat(grayImage, 1, 1, 3);
+            end
+        end
+
         function updateImage(obj)
 
             hIm = findobj(obj.guiHandle, 'Tag', 'Brain Surface Image');
 %             hEdge = findobj(obj.guiHandle, 'Tag', 'Window Outline');
 
-            displayIm = obj.image;
+            displayIm = obj.getDisplayImage();
 
             if obj.orientation.isMirroredX
                 displayIm = fliplr(displayIm);
