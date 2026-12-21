@@ -72,8 +72,9 @@ classdef (Abstract) BaseObject < handle
 
             switch keyword
                 case {'class', ''}
-                    displayName = fovmanager.utility.varname2label(class(obj));
-                    displayName = strrep(displayName, 'fovmanager.mapobject.', '');
+                    % Callers build graphics tags by concatenating the name
+                    % with char vectors, which requires a char name.
+                    displayName = char(fovmanager.utility.varname2label(class(obj)));
             end
         end
 

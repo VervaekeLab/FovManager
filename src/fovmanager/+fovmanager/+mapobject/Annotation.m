@@ -103,12 +103,12 @@ classdef Annotation < fovmanager.mapobject.BaseObject
 
             obj.color = lower(color(1));
             obj.boundaryColor = obj.color;
-            hTmp = findobj(obj.guiHandle, 'Tag', 'Map Annotation Outline');
+            hTmp = findobj(obj.guiHandle, 'Tag', [obj.getDisplayName(), ' Outline']);
             set(hTmp, 'EdgeColor', obj.color)
         end
 
         function setLineStyle(obj)
-            hTmp = findobj(obj.guiHandle, 'Tag', 'Map Annotation Outline');
+            hTmp = findobj(obj.guiHandle, 'Tag', [obj.getDisplayName(), ' Outline']);
             set(hTmp, 'LineStyle', '-')
         end
 

@@ -111,8 +111,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
                 case 'image'
                     displayName = 'Brain Surface';
                 case 'class'
-                    displayName = fovmanager.utility.varname2label(class(obj));
-                    displayName = strrep(displayName, 'fovmanager.mapobject.', '');
+                    displayName = char(fovmanager.utility.varname2label(class(obj)));
                 otherwise
                     displayName = 'Window';
             end

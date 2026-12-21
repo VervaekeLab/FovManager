@@ -93,8 +93,7 @@ methods
 
         switch keyword
             case 'class'
-                displayName = fovmanager.utility.varname2label(class(obj));
-                displayName = strrep(displayName, 'fovmanager.mapobject.', '');
+                displayName = char(fovmanager.utility.varname2label(class(obj)));
             otherwise
                 displayName = 'Injection';
         end
