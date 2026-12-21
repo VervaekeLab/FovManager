@@ -48,7 +48,7 @@ classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestView < matlab.u
             hCircles = fovmanager.view.plotFovs(testCase.Axes, fov, Shape="circle");
 
             testCase.verifyEqual([hFovs.XData, hFovs.YData], fov.getMapOutline(), "AbsTol", 1e-12);
-            testCase.verifyEqual(range(hFovs.XData), 0.5, "AbsTol", 1e-12, ...
+            testCase.verifyEqual(max(hFovs.XData) - min(hFovs.XData), 0.5, "AbsTol", 1e-12, ...
                 "The FoV is twice as wide as it is high, and turned a quarter.");
             radii = vecnorm([hCircles.XData, hCircles.YData] - fov.Center, 2, 2);
             testCase.verifyEqual(radii, repmat(0.375, 360, 1), "AbsTol", 1e-12);
