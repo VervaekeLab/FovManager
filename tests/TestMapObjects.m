@@ -1,11 +1,18 @@
-classdef TestMapObjects < matlab.unittest.TestCase
-%TestMapObjects Verify map objects built from structs, without plotting.
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestMapObjects < matlab.unittest.TestCase
+%TestMapObjects Verify map objects built from inventory records.
 
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
+    properties (Access = private)
+        Axes
+    end
+
+    methods (TestMethodSetup)
+        function createAxes(testCase)
+            testCase.assumeNotEmpty(which("uim.utility.range"), ...
+                "The map objects need ui-mechanics-matlab.");
+            testCase.applyFixture(fixtures.PreferencesFixture());
+            hFigure = figure("Visible", "off");
+            testCase.addTeardown(@() close(hFigure))
+            testCase.Axes = axes(hFigure);
         end
     end
 
@@ -15,15 +22,16 @@ classdef TestMapObjects < matlab.unittest.TestCase
             % gives a string array instead of one tag if the name is a
             % string. Handles are found again by that tag, so the name
             % itself is checked too.
+            square = [-1 -1; -1 1; 1 1; 1 -1];
             mapObjects = { ...
-                fovmanager.mapobject.Annotation(struct("center", [0, 0], ...
-                    "shape", "circle", "radius", 100, "color", "k"))
-                fovmanager.mapobject.CranialWindow(struct("center", [0, 0], ...
-                    "shape", "Round 2.5mm", "edge", [0, 0]))
-                fovmanager.mapobject.FoV(struct("center", [0, 0], ...
-                    "shape", "square", "edge", [0, 0]))
-                fovmanager.mapobject.InjectionSpot(struct("center", [0, 0], ...
-                    "shape", "sphere", "spread", 100))
+                fovmanager.mapobject.Annotation(testCase.Axes, ...
+                    fovmanager.model.Annotation("1234", Outline=square))
+                fovmanager.mapobject.CranialWindow(testCase.Axes, ...
+                    fovmanager.model.CranialWindow("1234", Shape="Round 2.5mm", Outline=square))
+                fovmanager.mapobject.FoV(testCase.Axes, ...
+                    fovmanager.model.FieldOfView("window-1", Outline=square))
+                fovmanager.mapobject.InjectionSpot(testCase.Axes, ...
+                    fovmanager.model.InjectionSite("1234", SpreadUm=100))
             };
 
             keywords = ["", "class"];
