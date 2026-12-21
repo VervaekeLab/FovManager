@@ -1,18 +1,9 @@
-classdef TestBrainGlobeAtlas < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestBrainGlobeAtlas < matlab.unittest.TestCase
 %TestBrainGlobeAtlas Verify selecting an atlas of the BrainGlobe archive as the map.
 
     properties (Access = private)
         AtlasCache (1,1) string = ""
         MapCache (1,1) string = ""
-    end
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            testFolder = fileparts(mfilename("fullpath"));
-            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
-        end
     end
 
     methods (TestMethodSetup)

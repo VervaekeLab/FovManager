@@ -1,17 +1,8 @@
-classdef TestInventoryFile < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestInventoryFile < matlab.unittest.TestCase
 %TestInventoryFile Verify saving and loading inventories, and reading earlier files.
 
     properties (Access = private)
         TemporaryFolder (1,1) string = ""
-    end
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(repositoryRoot, "tests")));
-        end
     end
 
     methods (TestMethodSetup)

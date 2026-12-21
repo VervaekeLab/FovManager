@@ -1,13 +1,4 @@
-classdef TestCoreServices < matlab.unittest.TestCase
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            testFolder = fileparts(mfilename("fullpath"));
-            sourcePath = fullfile(fileparts(testFolder), "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(testFolder));
-        end
-    end
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestCoreServices < matlab.unittest.TestCase
 
     methods (TestMethodSetup)
         function useDefaultPreferences(testCase)

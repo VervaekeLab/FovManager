@@ -1,13 +1,5 @@
-classdef TestInventory < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestInventory < matlab.unittest.TestCase
 %TestInventory Verify the inventory records and how the inventory relates them.
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-        end
-    end
 
     methods (Test)
         function addedRecordsAreRelatedThroughParentIds(testCase)

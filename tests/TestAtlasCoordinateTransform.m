@@ -1,13 +1,5 @@
-classdef TestAtlasCoordinateTransform < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestAtlasCoordinateTransform < matlab.unittest.TestCase
 %TestAtlasCoordinateTransform Verify map-mm <-> CCF voxel conversions.
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-        end
-    end
 
     methods (Test)
         function bregmaMapsToAnchorVoxel(testCase)
