@@ -1,37 +1,15 @@
-classdef TestFovDepth < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestFovDepth < matlab.unittest.TestCase
 %TestFovDepth Verify FoV region and depth reporting against the active atlas.
 
-    properties (Access = private)
-        OriginalAtlasChoice = ''
-    end
-
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
-        end
-    end
-
     methods (TestMethodSetup)
-        function rememberAtlasChoice(testCase)
-            if ispref("fovmanager", "atlasChoice")
-                testCase.OriginalAtlasChoice = getpref("fovmanager", "atlasChoice");
-            end
-        end
-    end
-
-    methods (TestMethodTeardown)
-        function restoreAtlasChoice(testCase)
-            if ~isempty(testCase.OriginalAtlasChoice)
-                setpref("fovmanager", "atlasChoice", testCase.OriginalAtlasChoice)
-            end
+        function useDefaultPreferences(testCase)
+            testCase.applyFixture(fixtures.PreferencesFixture());
         end
     end
 
     methods (Test)
         function depthAwareStructureIsReportedForVolumeAtlas(testCase)
-            setpref("fovmanager", "atlasChoice", "allen")
+            fovmanager.setpref(Atlas="allen")
             fov = TestFovDepth.makeFov([2.5, -3.5], 400);
 
             infoText = fov.getInfoText();
@@ -42,7 +20,7 @@ classdef TestFovDepth < matlab.unittest.TestCase
         end
 
         function depthStructureIsOmittedWithoutVolume(testCase)
-            setpref("fovmanager", "atlasChoice", "paxinos")
+            fovmanager.setpref(Atlas="paxinos")
             fov = TestFovDepth.makeFov([2.5, -3.5], 400);
 
             infoText = fov.getInfoText();
@@ -54,15 +32,15 @@ classdef TestFovDepth < matlab.unittest.TestCase
         function regionFollowsTheActiveAtlas(testCase)
             fov = TestFovDepth.makeFov([2.5, -3.5], []);
 
-            setpref("fovmanager", "atlasChoice", "allen")
+            fovmanager.setpref(Atlas="allen")
             testCase.verifySubstring(fov.getInfoText(), "Fov Region: VISp");
 
-            setpref("fovmanager", "atlasChoice", "paxinos")
+            fovmanager.setpref(Atlas="paxinos")
             testCase.verifySubstring(fov.getInfoText(), "Fov Region: V1");
         end
 
         function missingDepthOmitsDepthLines(testCase)
-            setpref("fovmanager", "atlasChoice", "allen")
+            fovmanager.setpref(Atlas="allen")
             fov = TestFovDepth.makeFov([2.5, -3.5], []);
 
             infoText = fov.getInfoText();
@@ -74,10 +52,17 @@ classdef TestFovDepth < matlab.unittest.TestCase
 
     methods (Static, Access = private)
         function fov = makeFov(centerPoint, depthInMicron)
-        %makeFov Build a FoV from a struct, which skips all plotting.
-            S = struct("center", centerPoint, "shape", "square", ...
-                "depth", depthInMicron);
-            fov = fovmanager.mapobject.FoV(S);
+        %makeFov A FoV drawn in an invisible figure, which closes with the FoV
+            if isempty(depthInMicron)
+                depthInMicron = NaN;
+            end
+            record = fovmanager.model.FieldOfView("window-1", Center=centerPoint, ...
+                Outline=centerPoint + [-0.1 -0.1; -0.1 0.1; 0.1 0.1; 0.1 -0.1], ...
+                DepthUm=depthInMicron);
+
+            hFigure = figure("Visible", "off");
+            fov = fovmanager.mapobject.FoV(axes(hFigure), record);
+            addlistener(fov, "ObjectBeingDestroyed", @(~, ~) close(hFigure));
         end
     end
 end

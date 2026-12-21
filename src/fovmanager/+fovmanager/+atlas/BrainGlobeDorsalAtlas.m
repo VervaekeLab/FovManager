@@ -131,14 +131,22 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
         end
     end
 
+    methods (Access = protected)
+        function folder = getDataFolder(obj)
+        %getDataFolder Folder holding the dorsal map and depth volume files.
+        %   The bundled atlases keep them in a resource subfolder. A
+        %   subclass whose files are built at run time overrides this.
+            folder = fullfile(fovmanager.localpath("brain_atlas"), obj.ResourceSubfolder);
+        end
+    end
+
     methods (Access = private)
         function ensureLoaded(obj)
             if ~isempty(obj.Regions)
                 return
             end
 
-            loadPath = fullfile(fovmanager.localpath("brain_atlas"), ...
-                obj.ResourceSubfolder, "dorsal_map_polyshapes.mat");
+            loadPath = fullfile(obj.getDataFolder(), "dorsal_map_polyshapes.mat");
             if ~isfile(loadPath)
                 error("fovmanager:atlas:DorsalMapMissing", ...
                     "The dorsal map for '%s' has not been built. Run the " + ...
@@ -153,8 +161,7 @@ classdef BrainGlobeDorsalAtlas < fovmanager.atlas.Atlas
         end
 
         function path = depthVolumePath(obj)
-            path = fullfile(fovmanager.localpath("brain_atlas"), ...
-                obj.ResourceSubfolder, "depth_volume.mat");
+            path = fullfile(obj.getDataFolder(), "depth_volume.mat");
         end
 
         function D = ensureDepthVolumeLoaded(obj)
