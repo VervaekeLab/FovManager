@@ -2744,13 +2744,14 @@ classdef App < handle
 
             thisFov = fovmanager.App.legacyFindFovFromSession(sessionID(1:end-4), fovDb);
 
-            % Turn into object
-            if ~isa(thisFov, 'fovmanager.mapobject.FoV')
-                thisFov = fovmanager.mapobject.FoV(thisFov);
-            end
+            % The FoV of the version 1 struct as a record, in an inventory
+            % of its own.
+            inventory = fovmanager.internal.readInventoryV1(struct('MouseId', 'legacy', ...
+                'Windows', struct('fovArray', thisFov)));
 
-            % Call FoVs getRoiPosition method
-            mapCoords = thisFov.getRoiMapCoordinates([], sessionID);
+            roiArray = fovmanager.fileio.getrois(sessionID);
+            mapCoords = inventory.Fovs(1).getRoiMapCoordinates( ...
+                vertcat(roiArray.center), roiArray(1).imagesize);
         end
 
         function fovCenter = getFovCenter(sessionID)
@@ -3029,19 +3030,13 @@ classdef App < handle
             def = struct('MakeMapOpaque', false, 'Opaqueness', 0, 'ShowImage', false);
             opt = uim.utility.parseNameValue(def, varargin{:});
 
-            % Plot window
+            % Plot the window of the version 1 struct as a record, in an
+            % inventory of its own.
             thisWindow = fovmanager.App.legacyGetWindow(sessionID);
+            inventory = fovmanager.internal.readInventoryV1(struct('MouseId', 'legacy', ...
+                'Windows', thisWindow));
 
-            hold(ax, 'on')
-            hWin = fovmanager.mapobject.CranialWindow(ax, thisWindow);
-            hWin.setWindowAlpha(0)
-
-            if opt.ShowImage
-                hWin.showImage()
-            end
-
-            h = findobj(hWin.guiHandle, 'type', 'patch');
-            h.LineWidth = 1;
+            hWin = fovmanager.view.plotWindow(ax, inventory.Windows(1), ShowImage=opt.ShowImage);
 
         end
 

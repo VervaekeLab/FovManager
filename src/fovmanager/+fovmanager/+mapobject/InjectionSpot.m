@@ -24,16 +24,13 @@ end
 
 methods
 
-    function obj = InjectionSpot(varargin)
+    function obj = InjectionSpot(hParent, record)
     % Initialize InjectionSpot
     %
     %   InjectionSpot(app, record) shows record, a
     %   fovmanager.model.InjectionSite in the inventory of the app.
-    %
-    %   InjectionSpot(S) creates an InjectionSpot object from S, a struct
-    %   of injection properties of earlier versions, without plotting.
 
-        hParent = obj.initialize(varargin{:});
+        obj.initialize(hParent, record);
 
         if isa(hParent, 'fovmanager.App')
             obj.displayObject(hParent)

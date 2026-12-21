@@ -52,10 +52,17 @@ classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestFovDepth < matl
 
     methods (Static, Access = private)
         function fov = makeFov(centerPoint, depthInMicron)
-        %makeFov Build a FoV from a struct, which skips all plotting.
-            S = struct("center", centerPoint, "shape", "square", ...
-                "depth", depthInMicron);
-            fov = fovmanager.mapobject.FoV(S);
+        %makeFov A FoV drawn in an invisible figure, which closes with the FoV
+            if isempty(depthInMicron)
+                depthInMicron = NaN;
+            end
+            record = fovmanager.model.FieldOfView("window-1", Center=centerPoint, ...
+                Outline=centerPoint + [-0.1 -0.1; -0.1 0.1; 0.1 0.1; 0.1 -0.1], ...
+                DepthUm=depthInMicron);
+
+            hFigure = figure("Visible", "off");
+            fov = fovmanager.mapobject.FoV(axes(hFigure), record);
+            addlistener(fov, "ObjectBeingDestroyed", @(~, ~) close(hFigure));
         end
     end
 end

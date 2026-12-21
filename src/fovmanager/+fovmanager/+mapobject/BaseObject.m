@@ -7,9 +7,9 @@ classdef (Abstract) BaseObject < handle
 %   properties to the record in the same way.
 %
 %   A map object is created from a record and the app whose inventory
-%   holds it. A map object created from a struct of the format of earlier
-%   versions, or loaded from a file that saved one, has its record in an
-%   inventory of its own.
+%   holds it, or an axes to draw the record in. A map object loaded from a
+%   file of an earlier version, which saved map objects, gets its record
+%   in an inventory of its own when the saved values are set.
 
     properties (SetAccess = protected, Transient)
         Record      % fovmanager.model.Record shown on the map
@@ -149,42 +149,6 @@ classdef (Abstract) BaseObject < handle
             yRange = uim.utility.range(obj.guiHandle.Parent.Parent.YLim);
             pos(1) = obj.center(1);
             pos(2) = obj.center(2) + rad(2) + 0.07*yRange;
-        end
-
-% % % % Functions for converting to/from struct
-
-        function propList = getNonTransientProperties(obj)  % getPersistentProperties
-        %getNonTransientProperties Get properties that are not transient
-
-            propList = properties(obj);
-            tranientProperties = uim.utility.findProperties(obj, 'Transient');
-            propList = setdiff(propList, tranientProperties);
-        end
-
-        function S = toStruct(obj)
-
-            propertyList = obj.getNonTransientProperties();
-
-            % Initialize an empty struct array
-            S = struct(propertyList{1}, {});
-
-            % Loop (supports object array)
-            for i = 1:numel(obj)
-                for j = 1:numel(propertyList)
-                    S(i).(propertyList{j}) = obj(i).(propertyList{j});
-                end
-            end
-        end
-
-        function fromStruct(obj, S)
-
-            fields = fieldnames(S);
-            propertyList = getNonTransientProperties(obj);
-            propertyList = intersect(propertyList, fields);
-
-            for i = 1:numel(propertyList)
-                obj.(propertyList{i}) = S.(propertyList{i});
-            end
         end
 
 % % % % Function for turning on/off the isMovable property
@@ -427,46 +391,30 @@ classdef (Abstract) BaseObject < handle
 
     methods (Access = protected)
 
-        function hParent = initialize(obj, varargin)
-        %initialize Set the record from the constructor inputs, and return the parent
+        function initialize(obj, hParent, record)
+        %initialize Set the record the object shows
         %
-        %   hParent = initialize(obj, hParent, record) shows record. When
-        %   hParent is the app, the record is in its inventory. When
-        %   hParent is an axes, the object only draws the record, and has
-        %   no inventory.
-        %
-        %   hParent = initialize(obj, [hParent], S) sets the properties
-        %   from S, a struct of the format of earlier versions or a map
-        %   object, which gives the object a record of its own. hParent is
-        %   the app, an axes, or not given.
+        %   initialize(obj, hParent, record) shows record. When hParent is
+        %   the app, the record is in its inventory. When hParent is an
+        %   axes, the object only draws the record, and has no inventory.
 
-            hParent = [];
-            if isa(varargin{1}, 'fovmanager.App') || isa(varargin{1}, 'matlab.graphics.axis.Axes')
-                hParent = varargin{1};
-                varargin = varargin(2:end);
+            arguments
+                obj
+                hParent {mustBeA(hParent, ["fovmanager.App", "matlab.graphics.axis.Axes"])}
+                record (1,1) fovmanager.model.Record
             end
 
-            source = varargin{1};
-            if isa(source, 'fovmanager.model.Record')
-                if isempty(hParent)
-                    error('fovmanager:mapobject:RecordWithoutParent', ...
-                        'A map object shows a record in the app or in an axes.')
-                end
-                obj.Record = source;
-                if isa(hParent, 'fovmanager.App')
-                    obj.Inventory = hParent.Inventory;
-                end
-            else
-                obj.fromStruct(source)
+            obj.Record = record;
+            if isa(hParent, 'fovmanager.App')
+                obj.Inventory = hParent.Inventory;
             end
         end
 
         function record = getRecord(obj)
         %getRecord The record of the object, created on first use if there is none
         %
-        %   An object built from a struct, or loaded from a file of an
-        %   earlier version, gets its record when its first property is
-        %   set.
+        %   An object loaded from a file of an earlier version gets its
+        %   record when its first saved property is set.
 
             if isempty(obj.Record)
                 [obj.Record, obj.Inventory] = obj.createStandaloneRecord();

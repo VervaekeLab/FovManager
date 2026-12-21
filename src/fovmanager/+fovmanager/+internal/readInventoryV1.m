@@ -160,10 +160,15 @@ end
 
 function S = toStruct(element)
 % toStruct - A saved map object as a struct, whether saved as a struct or an object
+%   A map object keeps the property names of the struct, so its public
+%   properties are read as fields.
     if isstruct(element)
         S = element;
     elseif isa(element, "fovmanager.mapobject.BaseObject")
-        S = element.toStruct();
+        S = struct();
+        for propertyName = reshape(string(properties(element)), 1, [])
+            S.(propertyName) = element.(propertyName);
+        end
     else
         error("fovmanager:Inventory:UnknownLegacyElement", ...
             "The inventory holds a map object of the class %s, which cannot be read.", ...
