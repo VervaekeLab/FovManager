@@ -33,6 +33,7 @@ classdef App < handle
         initialized = false
         isSaved = true
         currentFile = '';
+        hSetDefaultMenuItem % Menu item that makes currentFile the default inventory file
 
         WindowMouseMotionListener
         WindowMouseReleaseListener
@@ -474,9 +475,9 @@ classdef App < handle
             obj.updateAtlasMenu()
 
             mItem(4) = uimenu(obj.hFigure, 'Text', 'More');
-            mSubItem(4) = uimenu(mItem(4), 'Text', 'Set Current Inventory as Default', 'Enable', 'off');
-            %mSubItem(4).Callback = @(s,e,h)obj.setDefaultDatabase(obj);
-            %Todo: make method.
+            % Enabled once the inventory has a file, see setCurrentFile.
+            obj.hSetDefaultMenuItem = uimenu(mItem(4), 'Text', 'Set Current Inventory as Default', ...
+                'Enable', 'off', 'Callback', @(~, ~) obj.setCurrentInventoryAsDefault());
 
             mSubItem(1) = uimenu(mItem(4), 'Text', 'Set Appeareance');
             mSubItem(2) = uimenu(mSubItem(1), 'Text', 'Light');
@@ -969,9 +970,7 @@ classdef App < handle
             if isempty(savePath); return; end
             obj.isSaved = true;
 
-            obj.currentFile = savePath;
-            [~, fileName] = fileparts(savePath);
-            obj.hFigure.Name = sprintf('FOV Manager (%s)', fileName);
+            obj.setCurrentFile(savePath)
             obj.updateRecentFilesList(savePath)
 
             % Its a little bit funny if something like this does not
@@ -985,6 +984,39 @@ classdef App < handle
                 newStr = sprintf('%s%s\n', newStr, msg(ii:ie) );
             end
             fprintf('%s', newStr)
+        end
+
+        function setCurrentFile(obj, filePath)
+        %setCurrentFile Remember the file the inventory was loaded from or saved to
+        %
+        %   The file name is shown in the title bar, and the file can be
+        %   made the default inventory file from the More menu.
+
+            obj.currentFile = filePath;
+            [~, fileName] = fileparts(filePath);
+            obj.hFigure.Name = sprintf('FOV Manager (%s)', fileName);
+
+            if ~isempty(obj.hSetDefaultMenuItem) && isvalid(obj.hSetDefaultMenuItem)
+                obj.hSetDefaultMenuItem.Enable = 'on';
+            end
+        end
+
+        function setCurrentInventoryAsDefault(obj)
+        %setCurrentInventoryAsDefault Make the current file the default inventory file
+        %
+        %   The default inventory file is the one that
+        %   fovmanager.Inventory.loadDefault loads, and that the app loads
+        %   and saves without asking when UseDefaultInventoryFile is true.
+
+            if isempty(obj.currentFile)
+                obj.msgBox.displayMessage('Hint: Load or save the inventory to a file first', 2)
+                return
+            end
+
+            fovmanager.setpref(DefaultInventoryFile=obj.currentFile)
+            [~, fileName, extension] = fileparts(obj.currentFile);
+            obj.msgBox.displayMessage(sprintf('The default inventory file is now "%s"', ...
+                [fileName, extension]), 2)
         end
 
         function savePath = writeInventoryFile(obj, inventory, savePath)
@@ -1089,10 +1121,7 @@ classdef App < handle
             C = onCleanup(@() obj.msgBox.clearMessage);
 
             obj.Inventory = fovmanager.Inventory.load(loadPath);
-            obj.currentFile = loadPath;
-
-            [~, fileName] = fileparts(loadPath);
-            obj.hFigure.Name = sprintf('FOV Manager (%s)', fileName);
+            obj.setCurrentFile(loadPath)
 
             subjects = obj.Inventory.Subjects;
 
