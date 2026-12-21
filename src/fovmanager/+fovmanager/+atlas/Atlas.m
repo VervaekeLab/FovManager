@@ -9,6 +9,10 @@ classdef Atlas < handle
 %   Use Atlas.fromName to construct the atlas for a given choice:
 %
 %       atlas = fovmanager.atlas.Atlas.fromName("allen");
+%       atlas = fovmanager.atlas.Atlas.fromName("brainglobe:allen_mouse_25um");
+%
+%   The second form selects any atlas in the BrainGlobe archive (see
+%   fovmanager.atlas.BrainGlobeAtlas).
 
     properties (SetAccess = immutable)
         Name (1,1) string          % Identifier, e.g. "paxinos" or "allen"
@@ -55,8 +59,20 @@ classdef Atlas < handle
 
     methods (Static)
         function names = available()
-        %available Identifiers of the atlases that can be constructed.
+        %available Identifiers of the atlases bundled with the FovManager.
+        %   Atlases of the BrainGlobe archive are named "brainglobe:<atlas>";
+        %   fovmanager.brainglobe.listPreparedAtlases lists those ready to
+        %   use without a download.
             names = ["paxinos", "allen", "waxholm"];
+        end
+
+        function tf = isValidName(name)
+        %isValidName True for a bundled atlas or a name of the form "brainglobe:<atlas>".
+            arguments
+                name (1,1) string
+            end
+            tf = ismember(name, fovmanager.atlas.Atlas.available()) ...
+                || ~isempty(regexp(name, "^brainglobe:[A-Za-z0-9_.\-]+$", "once"));
         end
 
         function displayNames = availableDisplayNames()
@@ -69,16 +85,18 @@ classdef Atlas < handle
         end
 
         function obj = current()
-        %current Atlas for the active atlasChoice preference.
+        %current Atlas for the Atlas preference.
         %
         %   Returns a cached instance so callers such as map objects can
         %   query the active atlas cheaply. The cache is rebuilt when the
-        %   atlasChoice preference changes, so runtime atlas switching is
-        %   picked up automatically.
+        %   Atlas preference changes, so runtime atlas switching is picked
+        %   up automatically.
+        %
+        %   See also fovmanager.getpref
 
             persistent cachedAtlas cachedName
 
-            name = string(getpref('fovmanager', 'atlasChoice', 'paxinos'));
+            name = fovmanager.getpref("Atlas");
 
             if isempty(cachedAtlas) || ~isvalid(cachedAtlas) || cachedName ~= name
                 cachedAtlas = fovmanager.atlas.Atlas.fromName(name);
@@ -91,6 +109,11 @@ classdef Atlas < handle
         %fromName Construct the atlas for a given choice.
             arguments
                 name (1,1) string = "paxinos"
+            end
+
+            if startsWith(name, "brainglobe:")
+                obj = fovmanager.atlas.BrainGlobeAtlas(extractAfter(name, "brainglobe:"));
+                return
             end
 
             switch lower(name)

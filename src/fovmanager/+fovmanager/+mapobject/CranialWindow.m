@@ -4,9 +4,12 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         defaultShapes = {'Trapezoidal 3x5mm', 'Round 2.5mm', 'Custom Trapezoid'}
     end
 
+    properties (Dependent)
+        brainSurfaceAlphaMap  % Pixels of the brain surface image inside the window
+    end
+
     properties
-        brainSurfaceAlphaMap
-        fovArray = fovmanager.mapobject.FoV.empty
+        fovArray = fovmanager.mapobject.FoV.empty  % Map objects of the FoVs in the window
     end
 
     properties (Transient)
@@ -14,91 +17,39 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         boundaryColor = 'k';
     end
 
+    properties (Transient, SetAccess = private)
+        ShowGrayscaleImage (1,1) logical = false % Show the brain surface image in grayscale
+    end
+
     methods
 
-        function obj = CranialWindow(varargin)
+        function obj = CranialWindow(hParent, record)
         % Initialize Cranial Window
         %
-        %   CranialWindow(fovmanager, centerPosition, size) creates a new
-        %   cranial window position in the FoV manager.
+        %   CranialWindow(app, record) shows record, a
+        %   fovmanager.model.CranialWindow in the inventory of the app.
         %
-        %   CranialWindow(fovmanager, S) where S is a struct of cranial
-        %   window properties will recreate an already existing window.
-        %
-        %   CranialWindow(S) creates a CranialWindow object, but does not
-        %   do any plotting.
+        %   CranialWindow(hAxes, record) plots the outline of the window.
 
-            if isa(varargin{1}, 'fovmanager.App')
-                fmHandle = varargin{1};
-                varargin = varargin(2:end);
-            elseif isa(varargin{1}, 'matlab.graphics.axis.Axes')
-                hAx = varargin{1};
-                varargin = varargin(2:end);
-            end
-
-            if isa(varargin{1}, 'struct')
-                obj.fromStruct(varargin{1})
-            else
-                % Assume 1st argument is a position vector
-                validateattributes(varargin{1}, {'numeric'}, {'numel', 2})
-                centerPosition = varargin{1};
-
-                % Assume 2nd argument is a shape argument
-                shape = validatestring(varargin{2}, obj.defaultShapes);
-
-                obj.center = centerPosition;
-                obj.shape = shape;
-
-                % Set edge coordinates based on center and shape.
-                obj.setWindowCoordinates
-            end
+            obj.initialize(hParent, record);
 
             % Plot window boundary and show image if present.
-            if exist('fmHandle', 'var')
-                obj.displayObject(fmHandle)
+            if isa(hParent, 'fovmanager.App')
+                obj.displayObject(hParent)
 
-            elseif exist('hAx', 'var')
-                obj.guiHandle = hggroup(hAx);
+            else
+                obj.guiHandle = hggroup(hParent);
                 obj.plotBoundary()
             end
         end
 
-        function propList = getNonTransientProperties(obj)
-        %getNonTransientProperties Get properties that are not transient
-        %
-        %   This implementation is different from the superclass
-        %   implementation in that it removes the fovArray property.
-        %
-        %   The fovArray should be saved, but it is treated as a special
-        %   case in this subclass' toStruct implementation, because each
-        %   fov needs to be converted to struct as well.
-
-            propList = properties(obj);
-            transientProperties = uim.utility.findProperties(obj, 'Transient');
-            propList = setdiff(propList, transientProperties);
-            propList = setdiff(propList, 'fovArray');
+        function value = get.brainSurfaceAlphaMap(obj)
+            value = obj.getRecord().SurfaceImageMask;
         end
 
-        function S = toStruct(obj)
-            S = toStruct@fovmanager.mapobject.BaseObject(obj);
-
-            for i = 1:numel(obj)
-                S(i).fovArray = obj(i).fovArray.toStruct();
-            end
-        end
-
-        function fromStruct(obj, S)
-            fromStruct@fovmanager.mapobject.BaseObject(obj, S)
-
-            % Fix some unexpected name changes....
-            if isfield(S, 'brainSurfaceImage')
-                obj.image = S.brainSurfaceImage;
-            end
-
-            % Fix some unexpected name changes....
-            if isfield(S, 'brainSurfaceAlpha')
-                obj.brainSurfaceAlphaMap = S.brainSurfaceAlpha;
-            end
+        function set.brainSurfaceAlphaMap(obj, value)
+            record = obj.getRecord();
+            record.SurfaceImageMask = value;
         end
 
         function displayName = getDisplayName(obj, keyword)
@@ -111,8 +62,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
                 case 'image'
                     displayName = 'Brain Surface';
                 case 'class'
-                    displayName = fovmanager.utility.varname2label(class(obj));
-                    displayName = strrep(displayName, 'fovmanager.mapobject.', '');
+                    displayName = char(fovmanager.utility.varname2label(class(obj)));
                 otherwise
                     displayName = 'Window';
             end
@@ -123,27 +73,6 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         end
 
 % % % % Add or edit properties.
-
-        function setWindowCoordinates(obj)
-
-            % Set list of window edge coordinates nx2 array of (x, y)
-
-            switch obj.shape
-                case {'Trapezoidal 3x5mm', 'Custom Trapezoid'}
-                    windowCoords =  [-1.5, -2.5, 2.5, 1.5; ...
-                                     2.5, -2.5, -2.5, 2.5]';
-%                     windowCoords(:, end+1) = windowCoords(:, 1);
-
-                case {'Round 2.5mm'}
-                    theta = linspace(0, 2*pi, 100);
-                    rho = ones(size(theta))*2.5/2;
-                    [x, y] = pol2cart(theta, rho);
-
-                    windowCoords = [x', y'];
-            end
-
-            obj.edge = windowCoords + obj.center;
-        end
 
         function addImage(obj)
 
@@ -264,7 +193,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             hEdge = findobj(obj.guiHandle, 'Tag', 'Window Outline');
 
             if isempty(hIm)
-                hIm = image(obj.image, 'XData', xData, 'YData', yData, 'Parent', obj.guiHandle);
+                hIm = image(obj.getDisplayImage(), 'XData', xData, 'YData', yData, 'Parent', obj.guiHandle);
                 hIm.AlphaData = flipud(alphaData)*0.6;
                 hIm.Tag = 'Brain Surface Image';
                 hIm.HitTest = 'off';
@@ -280,7 +209,7 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
                 end
 
             else
-                hIm.CData = obj.image;
+                hIm.CData = obj.getDisplayImage();
 
                 hIm.XData = xData;
                 hIm.YData = yData;
@@ -591,6 +520,24 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
             end
         end
 
+        function setGrayscaleImage(obj, showGrayscale)
+        %setGrayscaleImage Show the brain surface image in grayscale or in color
+        %   setGrayscaleImage(obj, showGrayscale) sets ShowGrayscaleImage and
+        %   redraws the image if one is shown. The stored image keeps its
+        %   colors either way.
+
+            arguments
+                obj (1,1) fovmanager.mapobject.CranialWindow
+                showGrayscale (1,1) logical
+            end
+
+            obj.ShowGrayscaleImage = showGrayscale;
+
+            if ~isempty(obj.image) && ~isempty(obj.guiHandle) && isvalid(obj.guiHandle)
+                obj.updateImage()
+            end
+        end
+
         function setWindowAlpha(obj, alphaValue)
             h = findobj(obj.guiHandle, 'type', 'patch');
             h.FaceAlpha = alphaValue;
@@ -732,100 +679,74 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
     methods (Access = protected)
 
+        function [record, inventory] = createStandaloneRecord(~)
+            inventory = fovmanager.mapobject.BaseObject.createStandaloneInventory();
+            record = inventory.add(fovmanager.model.CranialWindow("standalone"));
+        end
+
+        function value = readImage(obj)
+            value = obj.getRecord().SurfaceImage;
+        end
+
+        function writeImage(obj, value)
+            record = obj.getRecord();
+            record.SurfaceImage = value;
+        end
+
         % % % % Plot Functions
 
-        function updateImage(obj)
+        function imageName = getImageName(~)
+            imageName = 'Brain Surface Image';
+        end
 
-            hIm = findobj(obj.guiHandle, 'Tag', 'Brain Surface Image');
-%             hEdge = findobj(obj.guiHandle, 'Tag', 'Window Outline');
-
-            displayIm = obj.image;
-
-            if obj.orientation.isMirroredX
-                displayIm = fliplr(displayIm);
-            end
-
-            if obj.orientation.isMirroredY
-                displayIm = flipud(displayIm);
-            end
-
-            imSize = size(displayIm);
-            if isa(hIm, 'matlab.graphics.primitive.Image')
-                alphaValue = median(hIm.AlphaData(:));
-            else
-                alphaValue = 0.5;
-            end
-
+        function alphaData = getImageAlpha(obj, ~, alphaValue)
+            % The brain surface image is masked to the window.
             alphaData = obj.brainSurfaceAlphaMap * alphaValue;
+        end
 
-            xCoords = obj.edge(:, 1); yCoords = obj.edge(:, 2);
-            xLims = [min(xCoords), max(xCoords)];
-            yLims = [min(yCoords), max(yCoords)];
+        function displayImage = getDisplayImage(obj)
+        %getDisplayImage The brain surface image in the color mode to show
 
-            if obj.orientation.theta ~= 0
+            displayImage = fovmanager.mapobject.BaseObject.toTrueColor(obj.image);
 
-                xExtent = uim.utility.range(xCoords); yExtent = uim.utility.range(yCoords);
-
-                % Make sure image is same aspect ratio as edge coords
-                % before rotating it... Otherwise it does not work to set
-                % the image x and y-limits as done below.
-                imAr = (xExtent/yExtent) / (imSize(2)/imSize(1));
-                if abs(imAr-1) > 0.01
-                    displayIm = imresize(displayIm, [imSize(1), imSize(2)*imAr]);
-                    alphaData = imresize(alphaData, [imSize(1), imSize(2)*imAr]);
-                end
-
-                % Specify corners coords, start upper left and go ccw
-                imCornersX = [-0.5, -0.5, 0.5, 0.5] .* xExtent;
-                imCornersY = [-0.5, 0.5, 0.5, -0.5] .* yExtent;
-
-                [theta, rho] = cart2pol(imCornersX, imCornersY);
-                theta = theta + deg2rad(obj.orientation.theta);
-
-                [imCornersX, imCornersY] = pol2cart(theta, rho);
-                imCornersX = imCornersX + obj.center(1);
-                imCornersY = imCornersY + obj.center(2);
-
-                xLims = [min(imCornersX), max(imCornersX)];
-                yLims = [min(imCornersY), max(imCornersY)];
-
-                displayIm = imrotate(displayIm, obj.orientation.theta, 'bicubic');
-                alphaData = imrotate(alphaData, obj.orientation.theta, 'bicubic');
-            end
-
-            if isempty(hIm)
-                hIm = image(displayIm, 'XData', xLims, 'YData', yLims);
-                hIm.AlphaData = alphaData;
-                hIm.Parent = obj.guiHandle;
-                hIm.Tag = 'Brain Surface Image';
-                hIm.PickableParts = 'none';
-                hIm.HitTest = 'off';
-                uistack(hIm, 'down') % Edge should stay on top for visibility
-
-                mTmp = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Show Brain Surface Image');
-                mTmp2 = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Set Image Transparency');
-
-                if ~isempty(mTmp)
-                    mTmp.Enable = 'on';
-                    mTmp.Text = 'Hide Brain Surface Image';
-                end
-
-                if ~isempty(mTmp2)
-                    mTmp2.Enable = 'on';
-                end
-
-            else
-                hIm.CData = displayIm;
-
-                hIm.XData = xLims;
-                hIm.YData = yLims;
-
-                hIm.AlphaData = alphaData;
+            if obj.ShowGrayscaleImage && ~isempty(displayImage)
+                % Averaging returns doubles on the scale of the image class,
+                % so cast back for an integer image to keep its intensities.
+                grayImage = cast(mean(displayImage, 3), 'like', displayImage);
+                displayImage = repmat(grayImage, 1, 1, 3);
             end
         end
+
     end
 
     methods (Static)
+
+        function outline = getDefaultOutline(shape, center)
+        %getDefaultOutline Outline of a window of one of the default shapes, in mm
+        %
+        %   outline = getDefaultOutline(shape, center) returns the
+        %   vertices, an N-by-2 array of (x, y), of a window of the shape
+        %   (one of defaultShapes) centered on center.
+
+            switch shape
+                case {'Trapezoidal 3x5mm', 'Custom Trapezoid'}
+                    outline =  [-1.5, -2.5, 2.5, 1.5; ...
+                                2.5, -2.5, -2.5, 2.5]';
+
+                case {'Round 2.5mm'}
+                    theta = linspace(0, 2*pi, 100);
+                    rho = ones(size(theta))*2.5/2;
+                    [x, y] = pol2cart(theta, rho);
+
+                    outline = [x', y'];
+
+                otherwise
+                    error('fovmanager:mapobject:UnknownWindowShape', ...
+                        'The window shape "%s" is not one of the default shapes.', shape)
+            end
+
+            outline = outline + center;
+        end
 
         function onPlacementKeyPress(hFigure, event)
             hFigure.UserData.lastKey = event.Key;

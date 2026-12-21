@@ -12,10 +12,11 @@ function buildAllenDepthVolume(options)
 %   depth.
 %
 %   Name-Value options:
-%       CacheDir : Folder for downloaded/extracted atlas data.
+%       CacheDir : Folder for downloaded/extracted atlas data. Defaults to
+%                  the BrainGlobe cache, fovmanager.brainglobe.getCacheDirectory.
 
     arguments
-        options.CacheDir (1,1) string = fullfile(tempdir, "fovmanager_brainglobe")
+        options.CacheDir (1,1) string = fovmanager.brainglobe.getCacheDirectory()
     end
 
     % Bregma at 100 um voxel (0-based) AP=54 (5400 um), ML=57 (midline,

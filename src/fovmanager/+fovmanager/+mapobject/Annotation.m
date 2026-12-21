@@ -6,11 +6,13 @@ classdef Annotation < fovmanager.mapobject.BaseObject
     % Should be possible to add image to an annotation. Then image can be
     % added without first adding a window, and then a fov.
 
-    properties
+    properties (Dependent)
+        name   % Text shown for the annotation
+        color  % Color of the outline
+    end
 
-        name
-        color
-        radius % in micrometers
+    properties
+        radius % Half the width and height of the outline, in micrometers
     end
 
     properties (Transient)
@@ -20,31 +22,54 @@ classdef Annotation < fovmanager.mapobject.BaseObject
 
     methods
 
-        function obj = Annotation(varargin)
+        function obj = Annotation(hParent, record)
+        % Initialize Annotation
+        %
+        %   Annotation(app, record) shows record, a
+        %   fovmanager.model.Annotation in the inventory of the app.
 
-            if isa(varargin{1}, 'fovmanager.App')
-                fmHandle = varargin{1};
-                varargin = varargin(2:end);
-            end
-
-            % Temporary fix (object was saved as object...):
-            if isa(varargin{1}, 'fovmanager.mapobject.Annotation')
-                varargin{1} = varargin{1}.toStruct();
-            end
-
-            if isa(varargin{1}, 'struct')
-                obj.fromStruct(varargin{1})
-            end
+            obj.initialize(hParent, record);
 
             obj.boundaryColor = obj.color;
+
+            if isempty(obj.radius) && ~isempty(obj.edge)
+                obj.radius = uim.utility.range(obj.edge) / 2 * 1000;
+            end
 
             [x, y] = obj.getBoundaryCoords();
             obj.edge = [x, y];
 
-            if exist('fmHandle', 'var')
-                obj.displayObject(fmHandle)
+            if isa(hParent, 'fovmanager.App')
+                obj.displayObject(hParent)
                 setLineStyle(obj)
+
+                if obj.Record.AlwaysShow
+                    obj.guiHandle.UserData.isPersistent = true;
+                    hMenuItem = findobj(obj.guiHandle.UIContextMenu, 'Text', 'Always Show');
+                    hMenuItem.Text = 'Show on Selection';
+                end
             end
+        end
+
+        function value = get.name(obj)
+            value = char(obj.getRecord().Name);
+        end
+
+        function set.name(obj, value)
+            record = obj.getRecord();
+            record.Name = value;
+        end
+
+        function value = get.color(obj)
+            value = obj.getRecord().Color;
+            if isstring(value)
+                value = char(value);
+            end
+        end
+
+        function set.color(obj, value)
+            record = obj.getRecord();
+            record.Color = value;
         end
 
         function infoText = getInfoText(obj)
@@ -58,7 +83,7 @@ classdef Annotation < fovmanager.mapobject.BaseObject
 
         function createContextMenu(obj, fmHandle)
 
-            m = uicontextmenu;
+            m = uicontextmenu(fmHandle.hFigure);
 
             if ~isempty(obj.image)
                 mitem = uimenu(m, 'Text', 'Replace Image...');
@@ -103,12 +128,12 @@ classdef Annotation < fovmanager.mapobject.BaseObject
 
             obj.color = lower(color(1));
             obj.boundaryColor = obj.color;
-            hTmp = findobj(obj.guiHandle, 'Tag', 'Map Annotation Outline');
+            hTmp = findobj(obj.guiHandle, 'Tag', [obj.getDisplayName(), ' Outline']);
             set(hTmp, 'EdgeColor', obj.color)
         end
 
         function setLineStyle(obj)
-            hTmp = findobj(obj.guiHandle, 'Tag', 'Map Annotation Outline');
+            hTmp = findobj(obj.guiHandle, 'Tag', [obj.getDisplayName(), ' Outline']);
             set(hTmp, 'LineStyle', '-')
         end
 
@@ -142,17 +167,24 @@ classdef Annotation < fovmanager.mapobject.BaseObject
             switch src.Text
                 case 'Always Show'
                     obj.guiHandle.UserData.isPersistent = true;
+                    obj.Record.AlwaysShow = true;
                     src.Text = 'Show on Selection';
                     uistack(obj.guiHandle, 'top')
 
                 case 'Show on Selection'
                     obj.guiHandle.UserData.isPersistent = false;
+                    obj.Record.AlwaysShow = false;
                     src.Text = 'Always Show';
             end
         end
     end
 
     methods (Access = protected)
+
+        function [record, inventory] = createStandaloneRecord(~)
+            inventory = fovmanager.mapobject.BaseObject.createStandaloneInventory();
+            record = inventory.add(fovmanager.model.Annotation("standalone"));
+        end
 
         function [x, y] = getBoundaryCoords(obj, varargin)
 
@@ -167,17 +199,36 @@ classdef Annotation < fovmanager.mapobject.BaseObject
                 obj.edge = [];
             end
 
+            % The radius is in micrometers, and map coordinates in mm.
             if isempty(obj.edge)
                 radiusMapCoords = obj.radius / 1000;
             else
                 radiusMapCoords = uim.utility.range(obj.edge) / 2;
             end
 
-            switch obj.shape
+            outline = fovmanager.mapobject.Annotation.createOutline(obj.shape, obj.center, radiusMapCoords);
+            x = outline(:, 1);
+            y = outline(:, 2);
+            obj.edge = outline;
+        end
+    end
+
+    methods (Static)
+
+        function outline = createOutline(shape, center, radius)
+        %createOutline Outline of an annotation, in mm
+        %
+        %   outline = createOutline(shape, center, radius) returns the
+        %   vertices, an N-by-2 array of (x, y), of an annotation of the
+        %   shape centered on center. radius is in mm: the radius of a
+        %   circle, disk or sphere, for which the mean of two values is
+        %   used, or half the width and height of a rectangle.
+
+            switch shape
 
                 case {'circle', 'disk', 'sphere'}
                     theta = linspace(0,2*pi,200);
-                    rho = ones(size(theta)) .* mean(radiusMapCoords);
+                    rho = ones(size(theta)) .* mean(radius);
 
                     [x, y] = pol2cart(theta, rho);
 
@@ -185,33 +236,74 @@ classdef Annotation < fovmanager.mapobject.BaseObject
                     y(end+1)=y(1);
 
                     % Transpose to outpot column vectors.
-                    x = x' + obj.center(1);
-                    y = y' + obj.center(2);
+                    x = x' + center(1);
+                    y = y' + center(2);
                 case 'rectangle'
-                    % Slightly abusing the radius property here...
-                    if numel(radiusMapCoords) == 1
-                        radiusMapCoords = repmat(radiusMapCoords, 1, 2);
+                    if isscalar(radius)
+                        radius = repmat(radius, 1, 2);
                     end
 
-                    x = obj.center(1) + [-1;-1;1;1] .* (radiusMapCoords(1));
-                    y = obj.center(2) + [1;-1;-1;1] .* (radiusMapCoords(2));
+                    x = center(1) + [-1;-1;1;1] .* (radius(1));
+                    y = center(2) + [1;-1;-1;1] .* (radius(2));
+
+                otherwise
+                    error('fovmanager:mapobject:UnknownAnnotationShape', ...
+                        'The annotation shape "%s" is not one of the shapes getShapes returns.', shape)
             end
 
-            % Since x & y is calculated from radius, divide by 1000 to get
-            % from micrometer to millimeter (map coordinate units)
-            obj.edge = [x, y];
+            outline = [x, y];
         end
-    end
-
-    methods (Static)
 
         function S = interactiveDialog()
+        %interactiveDialog Ask the user for the properties of a new annotation
+        %   S = fovmanager.mapobject.Annotation.interactiveDialog() returns a
+        %   struct with the fields name, shape, color and radius (in
+        %   micrometers). It returns an empty struct if the user cancels
+        %   either dialog, or after an error dialog for a color that
+        %   validatecolor rejects or a radius that is not a positive number.
+        %   The caller sets the center.
+
+            S = struct.empty;
 
             shapes = fovmanager.mapobject.Annotation.getShapes();
+            [shapeIndex, isSelected] = listdlg( ...
+                'PromptString', 'Select Annotation Shape:', ...
+                'SelectionMode', 'single', ...
+                'ListString', shapes.Alternatives, ...
+                'InitialValue', find(strcmp(shapes.Alternatives, shapes.Selection)), ...
+                'ListSize', [150, 75]);
+            if ~isSelected
+                return
+            end
 
-            S = struct('name', '', 'shape_', {shapes.Alternatives}, ...
-                'shape', shapes.Selection, 'color', 'k', 'radius', 0);
-            S = tools.editStruct(S);
+            prompts = {'Name', 'Color (e.g. k, r or red)', 'Radius (um)'};
+            answers = inputdlg(prompts, 'Add Annotation', 1, {'', 'k', ''});
+            if isempty(answers)
+                return
+            end
+
+            color = strtrim(answers{2});
+            try
+                validatecolor(color);
+            catch ME
+                if ME.identifier == "MATLAB:graphics:validatecolor:InvalidColorString"
+                    errordlg(sprintf(['"%s" is not a color. Enter a color name (red), a short name (r), ' ...
+                        'a hexadecimal code (#FF0000) or an RGB triplet (1 0 0).'], color), ...
+                        'Invalid color')
+                    return
+                end
+                rethrow(ME)
+            end
+
+            radius = str2double(answers{3});
+            if isnan(radius) || radius <= 0
+                errordlg('The radius must be a positive number of micrometers.', ...
+                    'Invalid radius')
+                return
+            end
+
+            S = struct('name', answers{1}, 'shape', shapes.Alternatives{shapeIndex}, ...
+                'color', color, 'radius', radius);
         end
 
         function shapes = getShapes()

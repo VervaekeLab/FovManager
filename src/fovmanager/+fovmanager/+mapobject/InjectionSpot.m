@@ -7,14 +7,14 @@ properties (Constant, Transient)
     virusGDocId = '1te_CKmnTH1naKTsiM0BYB0ivZ7mzZkFBiFj6EELgiqI'
 end
 
-properties
-    name    % name of virus.
-    color   % color of virus. will show on map and be saved in inventory
+properties (Dependent)
+    name    % Name of the virus or other substance
+    color   % Color shown on the map
 
-    spread  % in micrometers
-    volume  % in nanoliters
+    spread  % Radius of the spread in micrometers, or [] if not known
+    volume  % Volume in nanoliters, or [] if not known
 
-    depth   % in micrometers
+    depth   % Depth in micrometers, as text, or '' if not known
 end
 
 properties (Transient)
@@ -24,67 +24,68 @@ end
 
 methods
 
-    function obj = InjectionSpot(varargin)
-%         position, name, volume, depth, spread
+    function obj = InjectionSpot(hParent, record)
+    % Initialize InjectionSpot
+    %
+    %   InjectionSpot(app, record) shows record, a
+    %   fovmanager.model.InjectionSite in the inventory of the app.
 
-        if isa(varargin{1}, 'fovmanager.App')
-            fmHandle = varargin{1};
-            varargin = varargin(2:end);
-        end
+        obj.initialize(hParent, record);
 
-        if isa(varargin{1}, 'struct')
-            obj.fromStruct(varargin{1})
-        else
-            % Assume 1st argument is a position vector
-            validateattributes(varargin{1}, {'numeric'}, {'numel', 2})
-            centerPosition = varargin{1};
-
-            obj.center = centerPosition;
-            obj.shape = 'sphere';
-
-            % Assume 2nd argument is a name argument
-            validateattributes(varargin{2}, {'char'}, {'scalartext'});
-            obj.name = varargin{2};
-
-            % Assume 3rd argument is a volume argument
-            validateattributes(varargin{3}, {'numeric'}, {'nonnan', 'numel', 1});
-            obj.volume = varargin{3};
-
-            % Assume 4th argument is a depth argument
-            validateattributes(varargin{4}, {'char'}, {'scalartext'});
-            obj.depth = varargin{4};
-
-            % Assume 5th argument is ...
-            validateattributes(varargin{5}, {'numeric'}, {'numel', 1});
-            obj.spread = varargin{5};
-
-            if isnan(obj.spread)
-                obj.spread = nthroot(obj.volume * 1e6 * 3/(4*pi), 3);
-            end
-        end
-
-        [x, y] = obj.getBoundaryCoordinates();
-        obj.edge = [x, y];
-
-        if exist('fmHandle', 'var')
-            obj.displayObject(fmHandle)
+        if isa(hParent, 'fovmanager.App')
+            obj.displayObject(hParent)
         end
     end
 
-    function fromStruct(obj, S)
+    function value = get.name(obj)
+        value = char(obj.getRecord().Substance);
+    end
 
-        % Keep this for now, because some spots might be saved with virusGDocId
-        % property. In general, i need some more tests in the fromStruct,
-        % to avoid setting properties that are discontinued, or like in this
-        % case, constant
+    function set.name(obj, value)
+        record = obj.getRecord();
+        record.Substance = value;
+    end
 
-        fields = fieldnames(S);
-        for i = 1:numel(fields)
-            if strcmp(fields{i}, 'virusGDocId')
-                continue
-            end
-            obj.(fields{i}) = S.(fields{i});
+    function value = get.color(obj)
+        value = obj.getRecord().Color;
+        if isstring(value)
+            value = char(value);
         end
+    end
+
+    function set.color(obj, value)
+        record = obj.getRecord();
+        record.Color = value;
+    end
+
+    function value = get.spread(obj)
+        value = emptyIfNaN(obj.getRecord().SpreadUm);
+    end
+
+    function set.spread(obj, value)
+        record = obj.getRecord();
+        record.SpreadUm = numberOrNaN(value);
+    end
+
+    function value = get.volume(obj)
+        value = emptyIfNaN(obj.getRecord().VolumeNl);
+    end
+
+    function set.volume(obj, value)
+        record = obj.getRecord();
+        record.VolumeNl = numberOrNaN(value);
+    end
+
+    function value = get.depth(obj)
+        value = '';
+        if ~isnan(obj.getRecord().DepthUm)
+            value = num2str(obj.getRecord().DepthUm);
+        end
+    end
+
+    function set.depth(obj, value)
+        record = obj.getRecord();
+        record.DepthUm = numberOrNaN(value);
     end
 
     function displayName = getDisplayName(obj, keyword) %#ok<MANU>
@@ -93,8 +94,7 @@ methods
 
         switch keyword
             case 'class'
-                displayName = fovmanager.utility.varname2label(class(obj));
-                displayName = strrep(displayName, 'fovmanager.mapobject.', '');
+                displayName = char(fovmanager.utility.varname2label(class(obj)));
             otherwise
                 displayName = 'Injection';
         end
@@ -104,7 +104,7 @@ methods
 
     function createContextMenu(obj, fmHandle)
 
-        m = uicontextmenu;
+        m = uicontextmenu(fmHandle.hFigure);
 
         mitem = uimenu(m, 'Text', 'Set Color');
 
@@ -142,6 +142,11 @@ methods
         answer = inputdlg(requestMsg);
         if isempty(answer); return; end
 
+        if isnan(str2double(answer{1}))
+            errordlg(sprintf('The %s must be a number.', propertyName), 'Invalid value')
+            return
+        end
+
         switch propertyName
             case 'volume'
                 obj.volume = str2double(answer{1});
@@ -157,8 +162,11 @@ methods
 
     function [x, y] = getBoundaryCoordinates(obj)
 
+        % The record keeps NaN for a spread that is not known.
+        spreadUm = obj.getRecord().SpreadUm;
+
         theta = linspace(0,2*pi,200);
-        rho = ones(size(theta)) .* (obj.spread/1000);
+        rho = ones(size(theta)) .* (spreadUm/1000);
 
         [x, y] = pol2cart(theta, rho);
 
@@ -216,6 +224,44 @@ end
 
 methods (Access = protected)
 
+    function [record, inventory] = createStandaloneRecord(~)
+        inventory = fovmanager.mapobject.BaseObject.createStandaloneInventory();
+        record = inventory.add(fovmanager.model.InjectionSite("standalone"));
+    end
+
+    % An injection site is drawn as a sphere of the spread around its
+    % center, so its record keeps no shape, outline, image or
+    % orientation.
+
+    function value = readShape(~)
+        value = 'sphere';
+    end
+
+    function writeShape(~, ~)
+    end
+
+    function value = readEdge(obj)
+        [x, y] = obj.getBoundaryCoordinates();
+        value = [x, y];
+    end
+
+    function writeEdge(~, ~)
+    end
+
+    function value = readImage(~)
+        value = [];
+    end
+
+    function writeImage(~, ~)
+    end
+
+    function orientation = readOrientation(~)
+        orientation = fovmanager.model.Orientation();
+    end
+
+    function writeOrientation(~, ~)
+    end
+
     % Todo: make refresh method.....
 
     function plotBoundary(obj)
@@ -265,6 +311,11 @@ end
 
 methods (Static)
 
+    function spread = estimateSpread(volume)
+    %estimateSpread Radius in um of a sphere of a volume in nl
+        spread = nthroot(volume * 1e6 * 3/(4*pi), 3);
+    end
+
     function virusNames = retrieveVirusNames()
         virusNames = cell(0, 1);
     end
@@ -278,4 +329,28 @@ methods (Static)
         answers = inputdlg(prompts, "Add Injection Spots", 1, {"", "", "", "", ""});
     end
 end
+end
+
+function value = emptyIfNaN(value)
+% emptyIfNaN - [] for NaN, as the struct of earlier versions held a missing number
+    if isnan(value)
+        value = [];
+    end
+end
+
+function value = numberOrNaN(value)
+% numberOrNaN - A number given as a number or as text, or NaN for none
+%   Earlier versions kept the depth as text. Text that is not a number
+%   raises an error, so that the value is not lost without notice.
+    if isempty(value)
+        value = NaN;
+    elseif ischar(value) || isstring(value)
+        number = str2double(value);
+        if isnan(number)
+            error('fovmanager:mapobject:InvalidNumber', '"%s" is not a number.', value)
+        end
+        value = number;
+    else
+        value = mean(double(value(:)), 'omitnan');
+    end
 end

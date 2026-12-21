@@ -1,10 +1,10 @@
-classdef TestCoreServices < matlab.unittest.TestCase
+classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestCoreServices < matlab.unittest.TestCase
 
-    methods (TestClassSetup)
-        function addFovManagerSource(testCase)
-            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
-            sourcePath = fullfile(repositoryRoot, "src", "fovmanager");
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(sourcePath));
+    methods (TestMethodSetup)
+        function useDefaultPreferences(testCase)
+            % The setup file selected in the preferences can name a data
+            % loader.
+            testCase.applyFixture(fixtures.PreferencesFixture());
         end
     end
 
@@ -80,6 +80,34 @@ classdef TestCoreServices < matlab.unittest.TestCase
             testCase.verifyEqual(roiArray, filePath + "/roiArray");
         end
 
+        function dataLoaderNamedInSetupFileIsUsed(testCase)
+            TestCoreServices.selectSetupFile(testCase, ...
+                '{"SchemaVersion": 1, "DataLoader": "fixtures.loadExampleSessionData"}');
+
+            data = fovmanager.fileio.getdata("session-1", ["roiArray", "fovDepth"]);
+
+            testCase.verifyEqual(data.sessionID, "session-1");
+            testCase.verifyEqual(data.roiArray, "roiArray");
+        end
+
+        function configuredDataLoaderTakesPrecedenceOverSetupFile(testCase)
+            TestCoreServices.selectSetupFile(testCase, ...
+                '{"SchemaVersion": 1, "DataLoader": "fixtures.loadExampleSessionData"}');
+            fovmanager.fileio.setDataLoader(@TestCoreServices.loadSessionData);
+
+            data = fovmanager.fileio.getdata("session-1", "roiArray");
+
+            testCase.verifyEqual(data.roiArray, 1);
+        end
+
+        function missingDataLoaderFunctionRaisesClearError(testCase)
+            TestCoreServices.selectSetupFile(testCase, ...
+                '{"SchemaVersion": 1, "DataLoader": "nosuchnamespace.loadSessionData"}');
+
+            testCase.verifyError(@() fovmanager.fileio.getdata("session-1", "roiArray"), ...
+                "fovmanager:fileio:DataLoaderNotFound");
+        end
+
         function bundledAtlasOpens(testCase)
             hFigure = fovmanager.view.openAtlas("paxinos", "Visibility", "invisible");
             testCase.addTeardown(@deleteValid, hFigure);
@@ -111,6 +139,16 @@ classdef TestCoreServices < matlab.unittest.TestCase
             for name = requestedNames
                 data.(name) = sessionID + "/" + name;
             end
+        end
+
+        function selectSetupFile(testCase, fileText)
+            folderFixture = testCase.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture);
+            filePath = fullfile(folderFixture.Folder, "setup.json");
+            fileId = fopen(filePath, "w");
+            fprintf(fileId, "%s", fileText);
+            fclose(fileId);
+            fovmanager.setpref(SetupFile=filePath)
         end
 
         function data = loadSessionData(sessionID, requestedNames)
