@@ -4,9 +4,12 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         defaultShapes = {'Trapezoidal 3x5mm', 'Round 2.5mm', 'Custom Trapezoid'}
     end
 
+    properties (Dependent)
+        brainSurfaceAlphaMap  % Pixels of the brain surface image inside the window
+    end
+
     properties
-        brainSurfaceAlphaMap
-        fovArray = fovmanager.mapobject.FoV.empty
+        fovArray = fovmanager.mapobject.FoV.empty  % Map objects of the FoVs in the window
     end
 
     properties (Transient)
@@ -23,48 +26,34 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         function obj = CranialWindow(varargin)
         % Initialize Cranial Window
         %
-        %   CranialWindow(fovmanager, centerPosition, size) creates a new
-        %   cranial window position in the FoV manager.
+        %   CranialWindow(app, record) shows record, a
+        %   fovmanager.model.CranialWindow in the inventory of the app.
         %
-        %   CranialWindow(fovmanager, S) where S is a struct of cranial
-        %   window properties will recreate an already existing window.
+        %   CranialWindow(hAxes, S) plots the outline of the window that S,
+        %   a struct of window properties of earlier versions, describes.
         %
         %   CranialWindow(S) creates a CranialWindow object, but does not
         %   do any plotting.
 
-            if isa(varargin{1}, 'fovmanager.App')
-                fmHandle = varargin{1};
-                varargin = varargin(2:end);
-            elseif isa(varargin{1}, 'matlab.graphics.axis.Axes')
-                hAx = varargin{1};
-                varargin = varargin(2:end);
-            end
-
-            if isa(varargin{1}, 'struct')
-                obj.fromStruct(varargin{1})
-            else
-                % Assume 1st argument is a position vector
-                validateattributes(varargin{1}, {'numeric'}, {'numel', 2})
-                centerPosition = varargin{1};
-
-                % Assume 2nd argument is a shape argument
-                shape = validatestring(varargin{2}, obj.defaultShapes);
-
-                obj.center = centerPosition;
-                obj.shape = shape;
-
-                % Set edge coordinates based on center and shape.
-                obj.setWindowCoordinates
-            end
+            hParent = obj.initialize(varargin{:});
 
             % Plot window boundary and show image if present.
-            if exist('fmHandle', 'var')
-                obj.displayObject(fmHandle)
+            if isa(hParent, 'fovmanager.App')
+                obj.displayObject(hParent)
 
-            elseif exist('hAx', 'var')
-                obj.guiHandle = hggroup(hAx);
+            elseif ~isempty(hParent)
+                obj.guiHandle = hggroup(hParent);
                 obj.plotBoundary()
             end
+        end
+
+        function value = get.brainSurfaceAlphaMap(obj)
+            value = obj.getRecord().SurfaceImageMask;
+        end
+
+        function set.brainSurfaceAlphaMap(obj, value)
+            record = obj.getRecord();
+            record.SurfaceImageMask = value;
         end
 
         function propList = getNonTransientProperties(obj)
@@ -126,27 +115,6 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
         end
 
 % % % % Add or edit properties.
-
-        function setWindowCoordinates(obj)
-
-            % Set list of window edge coordinates nx2 array of (x, y)
-
-            switch obj.shape
-                case {'Trapezoidal 3x5mm', 'Custom Trapezoid'}
-                    windowCoords =  [-1.5, -2.5, 2.5, 1.5; ...
-                                     2.5, -2.5, -2.5, 2.5]';
-%                     windowCoords(:, end+1) = windowCoords(:, 1);
-
-                case {'Round 2.5mm'}
-                    theta = linspace(0, 2*pi, 100);
-                    rho = ones(size(theta))*2.5/2;
-                    [x, y] = pol2cart(theta, rho);
-
-                    windowCoords = [x', y'];
-            end
-
-            obj.edge = windowCoords + obj.center;
-        end
 
         function addImage(obj)
 
@@ -753,12 +721,26 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
 
     methods (Access = protected)
 
+        function [record, inventory] = createStandaloneRecord(~)
+            inventory = fovmanager.mapobject.BaseObject.createStandaloneInventory();
+            record = inventory.add(fovmanager.model.CranialWindow("standalone"));
+        end
+
+        function value = readImage(obj)
+            value = obj.getRecord().SurfaceImage;
+        end
+
+        function writeImage(obj, value)
+            record = obj.getRecord();
+            record.SurfaceImage = value;
+        end
+
         % % % % Plot Functions
 
         function displayImage = getDisplayImage(obj)
         %getDisplayImage The brain surface image in the color mode to show
 
-            displayImage = obj.image;
+            displayImage = fovmanager.mapobject.BaseObject.toTrueColor(obj.image);
 
             if obj.ShowGrayscaleImage && ~isempty(displayImage)
                 % Averaging returns doubles on the scale of the image class,
@@ -860,6 +842,33 @@ classdef CranialWindow < fovmanager.mapobject.BaseObject
     end
 
     methods (Static)
+
+        function outline = getDefaultOutline(shape, center)
+        %getDefaultOutline Outline of a window of one of the default shapes, in mm
+        %
+        %   outline = getDefaultOutline(shape, center) returns the
+        %   vertices, an N-by-2 array of (x, y), of a window of the shape
+        %   (one of defaultShapes) centered on center.
+
+            switch shape
+                case {'Trapezoidal 3x5mm', 'Custom Trapezoid'}
+                    outline =  [-1.5, -2.5, 2.5, 1.5; ...
+                                2.5, -2.5, -2.5, 2.5]';
+
+                case {'Round 2.5mm'}
+                    theta = linspace(0, 2*pi, 100);
+                    rho = ones(size(theta))*2.5/2;
+                    [x, y] = pol2cart(theta, rho);
+
+                    outline = [x', y'];
+
+                otherwise
+                    error('fovmanager:mapobject:UnknownWindowShape', ...
+                        'The window shape "%s" is not one of the default shapes.', shape)
+            end
+
+            outline = outline + center;
+        end
 
         function onPlacementKeyPress(hFigure, event)
             hFigure.UserData.lastKey = event.Key;

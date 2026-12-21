@@ -18,7 +18,8 @@ classdef Inventory < handle
 %   injection site or annotation that has none. A SessionId can have a
 %   record in more than one field of view, since one acquisition can
 %   image several; the pair of SessionId and FovId is unique. REMOVE also
-%   removes the records below the one removed.
+%   removes the records below the one removed. RENAMESUBJECT changes a
+%   subject's ID together with the records filed under it.
 %
 %   Example:
 %       inventory = fovmanager.Inventory();
@@ -192,6 +193,43 @@ classdef Inventory < handle
 
             obj.(info.Collection)(obj.(info.Collection) == record) = [];
             obj.notify("RecordRemoved", fovmanager.model.RecordEventData(record))
+        end
+
+        function renameSubject(obj, subjectId, newSubjectId)
+        %renameSubject - Change the ID of a subject and of the records filed under it
+        %   renameSubject(inventory, subjectId, newSubjectId) sets the
+        %   SubjectId of the subject, and of its windows, injection sites
+        %   and annotations, to newSubjectId. It raises
+        %   fovmanager:Inventory:NotInInventory if there is no subject with
+        %   subjectId, and fovmanager:Inventory:DuplicateId if
+        %   newSubjectId is taken by another subject.
+
+            arguments
+                obj (1,1) fovmanager.Inventory
+                subjectId (1,1) string
+                newSubjectId (1,1) string {mustBeNonzeroLengthText}
+            end
+
+            subject = obj.getSubject(subjectId);
+            if isempty(subject)
+                error("fovmanager:Inventory:NotInInventory", ...
+                    "The subject ""%s"" is not in the inventory.", subjectId)
+            end
+            if newSubjectId == subjectId
+                return
+            end
+            if ~isempty(obj.getSubject(newSubjectId))
+                error("fovmanager:Inventory:DuplicateId", ...
+                    "The inventory already has a subject with the SubjectId ""%s"".", newSubjectId)
+            end
+
+            children = [num2cell(obj.getWindows(subjectId)), ...
+                num2cell(obj.getInjections(subjectId)), ...
+                num2cell(obj.getAnnotations(subjectId))];
+            for i = 1:numel(children)
+                children{i}.SubjectId = newSubjectId;
+            end
+            subject.SubjectId = newSubjectId;
         end
 
         function subject = getSubject(obj, subjectId)

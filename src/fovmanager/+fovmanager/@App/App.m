@@ -17,14 +17,18 @@ classdef App < handle
 
         Atlas       % fovmanager.atlas.Atlas providing the brain surface map
 
-        fovDatabase = struct('MouseId', {}, 'HeadbarLabel', {}, ...
-            'Windows', fovmanager.mapobject.CranialWindow.empty, ...
-            'Injections', fovmanager.mapobject.InjectionSpot.empty)
-
         selectedObject
     end
 
+    properties (SetAccess = private)
+        Inventory   % fovmanager.Inventory with the records shown on the map
+    end
+
     properties (Access = private)
+
+        % The map objects of each subject, in the order of the subject
+        % selection menu. The FoVs of a window are in its fovArray.
+        mapObjects = struct('SubjectId', {}, 'Windows', {}, 'Injections', {}, 'Annotations', {})
 
         initialized = false
         isSaved = true
@@ -77,6 +81,8 @@ classdef App < handle
             end
 
             fovmanager.internal.importLegacyPreferences();
+
+            obj.Inventory = fovmanager.Inventory();
 
             % Resolve and remember the selected atlas.
             atlasChoice = options.Atlas;
@@ -145,7 +151,7 @@ classdef App < handle
             end
 
             % Delete map objects to get rid of listeners before deleting obj.
-            for i = 1:numel(obj.fovDatabase)
+            for i = 1:numel(obj.mapObjects)
                 obj.deleteMapObjects(i)
             end
 
@@ -162,9 +168,9 @@ classdef App < handle
         function onSettingsChanged(obj, fieldname, value)
            switch fieldname
                 case 'ShowGrayscaleImages'
-                    for i = 1:numel(obj.fovDatabase)
-                        for j = 1:numel(obj.fovDatabase(i).Windows)
-                            obj.fovDatabase(i).Windows(j).setGrayscaleImage(value)
+                    for i = 1:numel(obj.mapObjects)
+                        for j = 1:numel(obj.mapObjects(i).Windows)
+                            obj.mapObjects(i).Windows(j).setGrayscaleImage(value)
                         end
                     end
 
@@ -832,13 +838,14 @@ classdef App < handle
             obj.updateAtlasMenu()
         end
 
-        function S = getFovOrientation(obj)
-            % Translate the image orientation of the setup to fieldnames
-            % for orientation property in FoV class definition.
+        function orientation = getFovOrientation(~)
+            % The orientation of the images of new FoVs, which the
+            % microscope of the setup gives.
             setup = fovmanager.setup.Configuration.current();
-            S.isMirroredX = setup.ImageFlipHorizontal;
-            S.isMirroredY = setup.ImageFlipVertical;
-            S.theta = setup.ImageRotationAngle;
+            orientation = fovmanager.model.Orientation( ...
+                FlipHorizontal=setup.ImageFlipHorizontal, ...
+                FlipVertical=setup.ImageFlipVertical, ...
+                RotationAngle=setup.ImageRotationAngle);
         end
 
         function createAnnotationAxes(obj)
@@ -968,21 +975,7 @@ classdef App < handle
                 end
             end
 
-            fovDb = obj.fovDatabase;
-
-            dbFields = fieldnames(fovDb);
-
-            % Clean database before saving, i.e remove plot handles...
-            for i = 1:numel(fovDb)
-                for j = 1:numel(dbFields)
-                    if isa(fovDb(i).(dbFields{j}), 'fovmanager.mapobject.BaseObject')
-                        fovDb(i).(dbFields{j}) = fovDb(i).(dbFields{j}).toStruct();
-                    end
-                end
-            end
-
-            inventory = fovmanager.internal.readInventoryV1(fovDb);
-            savePath = obj.writeInventoryFile(inventory, savePath);
+            savePath = obj.writeInventoryFile(obj.Inventory, savePath);
             if isempty(savePath); return; end
             obj.isSaved = true;
 
@@ -1061,7 +1054,7 @@ classdef App < handle
         function loadFovDatabase(obj, loadPath)
 
             % Todo: Add or replace mice in list and plot windows, fovs etc.
-            if ~isempty(obj.fovDatabase)
+            if ~isempty(obj.Inventory.Subjects)
                 answer = questdlg('This will remove all the existing entries. Do you want to continue?');
                 if isempty(answer); answer = 'cancel'; end
 
@@ -1105,64 +1098,49 @@ classdef App < handle
             obj.msgBox.displayMessage('Please wait while loading file...')
             C = onCleanup(@() obj.msgBox.clearMessage);
 
-            % The map objects are created from the struct of earlier
-            % versions, which is converted from the inventory so that files
-            % of either format are read.
-            inventory = fovmanager.Inventory.load(loadPath);
-            S.fovDb = fovmanager.internal.inventoryToVersionOneStruct(inventory);
+            obj.Inventory = fovmanager.Inventory.load(loadPath);
             obj.currentFile = loadPath;
 
             [~, fileName] = fileparts(loadPath);
             obj.hFigure.Name = sprintf('FOV Manager (%s)', fileName);
 
+            subjects = obj.Inventory.Subjects;
+
             % Add mouse entries to listbox.
-            for i = 1:numel(S.fovDb)
-                obj.mouseDropdownMenu.String{i+1} = obj.getMouseLabel(S.fovDb(i));
+            for i = 1:numel(subjects)
+                obj.mouseDropdownMenu.String{i+1} = obj.getMouseLabel(subjects(i));
             end
 
             % Reset selection of mouse to default (i.e No Selection)
             obj.changeSelectedMouse(0)
 
-            % Todo: Save struct db as property
             % Todo: Make method for plotting entry on request. I.e first
             % time mouse is selected...
-            for i = 1:numel(S.fovDb)
-
-                obj.fovDatabase(i).MouseId = S.fovDb(i).MouseId;
-                if isfield(S.fovDb(i), 'HeadbarLabel')
-                    obj.fovDatabase(i).HeadbarLabel = S.fovDb(i).HeadbarLabel;
-                else
-                    obj.fovDatabase(i).HeadbarLabel = '';
-                end
-                obj.fovDatabase(i).Windows = fovmanager.mapobject.CranialWindow.empty;
-                obj.fovDatabase(i).Injections = fovmanager.mapobject.InjectionSpot.empty;
-                obj.fovDatabase(i).Annotations = fovmanager.mapobject.Annotation.empty;
+            for i = 1:numel(subjects)
+                subjectId = subjects(i).SubjectId;
+                obj.mapObjects(i) = obj.createMapObjectEntry(subjectId);
 
                 obj.changeSelectedMouse(i)
 
-                for j = 1:numel(S.fovDb(i).Windows)
-                    hWindow = fovmanager.mapobject.CranialWindow(obj, S.fovDb(i).Windows(j));
+                for window = obj.Inventory.getWindows(subjectId)
+                    hWindow = fovmanager.mapobject.CranialWindow(obj, window);
                     obj.addObjectToMouse(hWindow)
                     obj.selectedObject = hWindow;
 
-                    for k = 1:numel(S.fovDb(i).Windows(j).fovArray)
-                        hFov = fovmanager.mapobject.FoV(obj, S.fovDb(i).Windows(j).fovArray(k));
+                    for fov = obj.Inventory.getFovs(window.WindowId)
+                        hFov = fovmanager.mapobject.FoV(obj, fov);
                         obj.addFov(hFov)
                     end
                 end
 
-                if isfield(S.fovDb(i), 'Injections')
-                    for j = 1:numel(S.fovDb(i).Injections)
-                        hInjection = fovmanager.mapobject.InjectionSpot(obj, S.fovDb(i).Injections(j));
-                        obj.addObjectToMouse(hInjection)
-                    end
+                for injection = obj.Inventory.getInjections(subjectId)
+                    hInjection = fovmanager.mapobject.InjectionSpot(obj, injection);
+                    obj.addObjectToMouse(hInjection)
                 end
 
-                if isfield(S.fovDb(i), 'Annotations')
-                    for j = 1:numel(S.fovDb(i).Annotations)
-                        hAnnotation = fovmanager.mapobject.Annotation(obj, S.fovDb(i).Annotations(j));
-                        obj.addObjectToMouse(hAnnotation)
-                    end
+                for annotation = obj.Inventory.getAnnotations(subjectId)
+                    hAnnotation = fovmanager.mapobject.Annotation(obj, annotation);
+                    obj.addObjectToMouse(hAnnotation)
                 end
             end
 
@@ -1454,7 +1432,7 @@ classdef App < handle
                     if fovmanager.getpref("AskBeforeDelete")
                         obj.selectedObject.requestdelete()
                     else
-                        obj.selectedObject.delete()
+                        obj.selectedObject.remove()
                     end
 
                 case 'w'
@@ -1543,7 +1521,7 @@ classdef App < handle
 
                 % Inventory records refer to their mouse by its ID, so the
                 % ID must be unique.
-                if ~isempty(obj.fovDatabase) && ismember(mId, {obj.fovDatabase.MouseId})
+                if ~isempty(obj.Inventory.getSubject(mId))
                     obj.msgBox.displayMessage(sprintf('Error: Mouse ID "%s" is already in use', mId), 2)
                     mId = '';
                     return
@@ -1560,17 +1538,12 @@ classdef App < handle
 
             if isempty(mouseId); return; end
 
-            % Todo: Check if mouse is already in list
-
             % Add mouse info to database
-            obj.fovDatabase(end+1).MouseId = mouseId;
-            obj.fovDatabase(end).HeadbarLabel = headbarLabel;
-            obj.fovDatabase(end).Windows = fovmanager.mapobject.CranialWindow.empty;
-            obj.fovDatabase(end).Injections = fovmanager.mapobject.InjectionSpot.empty;
-            obj.fovDatabase(end).Annotations = fovmanager.mapobject.Annotation.empty;
+            subject = obj.Inventory.add(fovmanager.model.Subject(mouseId, Label=headbarLabel));
+            obj.mapObjects(end+1) = obj.createMapObjectEntry(subject.SubjectId);
             obj.isSaved = false;
 
-            obj.mouseDropdownMenu.String{end+1} = obj.getMouseLabel(obj.fovDatabase(end));
+            obj.mouseDropdownMenu.String{end+1} = obj.getMouseLabel(subject);
 
             % Select the newly created mouse entry. The dropdown menu list
             % has n+1 entries so subtract 1.
@@ -1578,12 +1551,29 @@ classdef App < handle
             obj.changeSelectedMouse(newMouseIndex)
         end
 
-        function mLabel = getMouseLabel(~, dbEntry)
+        function mLabel = getMouseLabel(~, subject)
 
-            mLabel = sprintf('mouse %s', dbEntry.MouseId);
+            mLabel = sprintf('mouse %s', subject.SubjectId);
 
-            if isfield(dbEntry, 'HeadbarLabel') && ~isempty(dbEntry.HeadbarLabel)
-                mLabel = sprintf('%s (%s)', mLabel, dbEntry.HeadbarLabel);
+            if subject.Label ~= ""
+                mLabel = sprintf('%s (%s)', mLabel, subject.Label);
+            end
+        end
+
+        function entry = createMapObjectEntry(~, subjectId)
+        %createMapObjectEntry An element of mapObjects for a subject without map objects
+            entry = struct('SubjectId', subjectId, ...
+                'Windows', fovmanager.mapobject.CranialWindow.empty, ...
+                'Injections', fovmanager.mapobject.InjectionSpot.empty, ...
+                'Annotations', fovmanager.mapobject.Annotation.empty);
+        end
+
+        function subject = getSelectedSubject(obj)
+        %getSelectedSubject The subject record selected in the menu, or empty
+            subject = fovmanager.model.Subject.empty;
+            mInd = obj.getCurrentMouseSelection();
+            if ~isempty(mInd) && mInd > 0
+                subject = obj.Inventory.getSubject(obj.mapObjects(mInd).SubjectId);
             end
         end
 
@@ -1595,19 +1585,23 @@ classdef App < handle
                 return
             end
 
+            subject = obj.getSelectedSubject();
+
             switch src.Text
                 case 'Edit Mouse Id'
                     [mId, ~] = obj.requestMouseInfo('Mouse Id');
                     if isempty(mId); return; end
-                    obj.fovDatabase(mInd).MouseId = mId;
+                    obj.Inventory.renameSubject(subject.SubjectId, mId);
+                    obj.mapObjects(mInd).SubjectId = subject.SubjectId;
 
                 case 'Edit Headbar Label'
                     [~, hbLabel] = obj.requestMouseInfo('Headbar Label');
                     if isempty(hbLabel); return; end
-                    obj.fovDatabase(mInd).HeadbarLabel = hbLabel;
+                    subject.Label = hbLabel;
             end
+            obj.isSaved = false;
 
-            mLabel = obj.getMouseLabel(obj.fovDatabase(mInd));
+            mLabel = obj.getMouseLabel(subject);
             % Note: +1 because dropdown menu items is length numMice + 1
             obj.mouseDropdownMenu.String{ mInd+1 } = mLabel;
         end
@@ -1623,7 +1617,9 @@ classdef App < handle
             switch answer
                 case 'Yes'
                     obj.deleteMapObjects(mInd)
-                    obj.fovDatabase(mInd) = [];
+                    obj.Inventory.remove(obj.getSelectedSubject())
+                    obj.mapObjects(mInd) = [];
+                    obj.isSaved = false;
                     obj.mouseDropdownMenu.String(mInd+1) = [];
                     obj.changeSelectedMouse(0) % Reset selection
             end
@@ -1668,11 +1664,7 @@ classdef App < handle
             % Should add newWindow as input here.. Then I can avoid putting
             % the windowHandle in the UserData of the plotHandle.
             for i = 1:numel(hObject)
-                if ~isfield(obj.fovDatabase(currentMouseInd), dbField)
-                    obj.fovDatabase(currentMouseInd).(dbField) = hObject.empty;
-                end
-
-                obj.fovDatabase(currentMouseInd).(dbField)(end+1) = hObject(i);
+                obj.mapObjects(currentMouseInd).(dbField)(end+1) = hObject(i);
                 hObject(i).guiHandle.ButtonDownFcn = {@obj.selectObject, hObject(i)};
 
                 if isa(hObject(i), 'fovmanager.mapobject.CranialWindow') && ...
@@ -1705,7 +1697,10 @@ classdef App < handle
             if isempty(pos); return; end
 
             % Create a new window handle object
-            newWindow = fovmanager.mapobject.CranialWindow(obj, pos, windowShape);
+            record = obj.Inventory.add(fovmanager.model.CranialWindow( ...
+                obj.getSelectedSubject().SubjectId, Shape=windowShape, Center=pos, ...
+                Outline=fovmanager.mapobject.CranialWindow.getDefaultOutline(windowShape, pos)));
+            newWindow = fovmanager.mapobject.CranialWindow(obj, record);
         end
 
         function newInjections = createInjectionSpots(obj)
@@ -1718,17 +1713,32 @@ classdef App < handle
             nInjections = str2double(answers{1});
             virusName = answers{2};
             volume = str2double(answers{3});
-            depth = answers{4};
+            depth = str2double(answers{4});
             spread = str2double(answers{5});
 
+            % The depth and spread are optional, and the spread is
+            % estimated from the volume when it is not given.
+            isGiven = reshape(~cellfun(@isempty, strtrim(answers(4:5))), 1, []);
+            if isnan(nInjections) || isnan(volume) || any(isnan([depth, spread]) & isGiven)
+                obj.msgBox.displayMessage(['Error: The number of injections, the volume, ', ...
+                    'and a depth or spread that is given, must be numbers'], 3)
+                return
+            end
+            if isnan(spread)
+                spread = fovmanager.mapobject.InjectionSpot.estimateSpread(volume);
+            end
+
             newInjections = fovmanager.mapobject.InjectionSpot.empty;
+            subjectId = obj.getSelectedSubject().SubjectId;
 
             for i = 1:nInjections
                 pos = obj.selectMapPosition();
                 if isempty(pos); return; end
 
                 % Create a new injection handle object
-                newInjections(end+1) = fovmanager.mapobject.InjectionSpot(obj, pos, virusName, volume, depth, spread);
+                record = obj.Inventory.add(fovmanager.model.InjectionSite(subjectId, ...
+                    Substance=virusName, Center=pos, VolumeNl=volume, DepthUm=depth, SpreadUm=spread));
+                newInjections(end+1) = fovmanager.mapobject.InjectionSpot(obj, record); %#ok<AGROW>
                 uistack(obj.textCoords, 'top')
             end
         end
@@ -1744,9 +1754,13 @@ classdef App < handle
             pos = obj.selectMapPosition();
             if isempty(pos); return; end
 
-            S.center = pos;
+            % The radius of the dialog is in micrometers.
+            record = obj.Inventory.add(fovmanager.model.Annotation( ...
+                obj.getSelectedSubject().SubjectId, Name=S.name, Shape=S.shape, ...
+                Color=S.color, Center=pos, ...
+                Outline=fovmanager.mapobject.Annotation.createOutline(S.shape, pos, S.radius / 1000)));
 
-            newAnnotation = fovmanager.mapobject.Annotation(obj, S);
+            newAnnotation = fovmanager.mapobject.Annotation(obj, record);
         end
 
         function addInjections(obj, hInjection)
@@ -1764,7 +1778,7 @@ classdef App < handle
 
             % Add to database
             currentMouseInd = obj.getCurrentMouseSelection();
-            obj.fovDatabase(currentMouseInd).Injections(end+1:end+numel(hInjection)) = hInjection;
+            obj.mapObjects(currentMouseInd).Injections(end+1:end+numel(hInjection)) = hInjection;
 
             % Add callbacks on selection of the window in the gui
             % Should add newWindow as input here.. Then I can avoid putting
@@ -1790,9 +1804,8 @@ classdef App < handle
             fovCenter = obj.selectMapPosition();
             if isempty(fovCenter); return; end
 
-            % Create a new window handle object
-            fOr = obj.getFovOrientation();
-            newFoV = fovmanager.mapobject.FoV(obj, fovCenter, fovSize/1000, 'orientation', fOr);
+            % Create a new window handle object. The size is in um.
+            newFoV = obj.createFovObject(fovCenter, fovSize/1000);
 
             % Ask for the imaging depth, which gives the structure at that
             % depth for atlases with a depth volume. Without an answer the
@@ -1820,16 +1833,11 @@ classdef App < handle
             obj.msgBox.clearMessage()
 
             fovCenter = obj.selectMapPosition();
+            if isempty(fovCenter); return; end
 
             % Create a new window handle object
-            fOr = obj.getFovOrientation();
-            newFoV = fovmanager.mapobject.FoV(obj, fovCenter, data.fovSize, 'orientation', fOr);
-            % Todo add these as struct or name value to initializer...
-            newFoV.depth = data.fovDepth;
-            newFoV.fovImage = data.fovImage;
-            newFoV.nRois = numel(data.roiArray);
-            newFoV.showImage()
-            newFoV.currentSession = sessionID;
+            newFoV = obj.createFovObject(fovCenter, data.fovSize);
+            if isempty(newFoV); return; end
 
             sessionObject = struct;
             sessionObject.sessionID = sessionID;
@@ -1838,8 +1846,36 @@ classdef App < handle
             sessionObject.fovImage = data.fovImage;
 
             newFoV.addSessionObject(sessionObject)
+            newFoV.changeSession(sessionID)
 
             obj.addFov(newFoV)
+        end
+
+        function newFoV = createFovObject(obj, fovCenter, fovSize)
+        %createFovObject Add a FoV to the selected window, and return its map object
+        %
+        %   newFoV = createFovObject(obj, fovCenter, fovSize) adds a square
+        %   FoV of fovSize, [width, height] or one value for both, in mm,
+        %   centered on fovCenter. It returns [] if no window is selected.
+
+            newFoV = [];
+            if ~isa(obj.selectedObject, 'fovmanager.mapobject.CranialWindow')
+                obj.msgBox.displayMessage('Please select a window to add the FOV to', 2)
+                return
+            end
+
+            if isscalar(fovSize)
+                fovSize = repmat(fovSize, 1, 2);
+            end
+
+            % Outline vertices, starting upper left and ccw (x, y).
+            outline = [ [-1;-1;1;1] * fovSize(1)/2,  ...
+                        [1;-1;-1;1] * fovSize(2)/2 ] + fovCenter;
+
+            record = obj.Inventory.add(fovmanager.model.FieldOfView( ...
+                obj.selectedObject.Record.WindowId, Shape="square", Center=fovCenter, ...
+                Outline=outline, Orientation=obj.getFovOrientation()));
+            newFoV = fovmanager.mapobject.FoV(obj, record);
         end
 
         function addFov(obj, hFov)
@@ -1964,21 +2000,21 @@ classdef App < handle
 
             switch objectClass
                 case {'window', 'fovmanager.mapobject.CranialWindow'}
-                    isDeletedWindow = ~isvalid(obj.fovDatabase(mInd).Windows);
-                    obj.fovDatabase(mInd).Windows(isDeletedWindow) = [];
+                    isDeletedWindow = ~isvalid(obj.mapObjects(mInd).Windows);
+                    obj.mapObjects(mInd).Windows(isDeletedWindow) = [];
                 case {'fov', 'fovmanager.mapobject.FoV'}
-                    for i = 1:numel(obj.fovDatabase(mInd).Windows)
-                        isDeletedFov = ~isvalid(obj.fovDatabase(mInd).Windows(i).fovArray);
+                    for i = 1:numel(obj.mapObjects(mInd).Windows)
+                        isDeletedFov = ~isvalid(obj.mapObjects(mInd).Windows(i).fovArray);
                         if any(isDeletedFov)
-                            obj.fovDatabase(mInd).Windows(i).fovArray(isDeletedFov) = [];
+                            obj.mapObjects(mInd).Windows(i).fovArray(isDeletedFov) = [];
                         end
                     end
                 case {'injection', 'fovmanager.mapobject.InjectionSpot'}
-                    isDeletedInjection = ~isvalid(obj.fovDatabase(mInd).Injections);
-                    obj.fovDatabase(mInd).Injections(isDeletedInjection) = [];
+                    isDeletedInjection = ~isvalid(obj.mapObjects(mInd).Injections);
+                    obj.mapObjects(mInd).Injections(isDeletedInjection) = [];
                 case {'annotation', 'fovmanager.mapobject.Annotation'}
-                    isDeletedAnnot = ~isvalid(obj.fovDatabase(mInd).Annotations);
-                    obj.fovDatabase(mInd).Annotations(isDeletedAnnot) = [];
+                    isDeletedAnnot = ~isvalid(obj.mapObjects(mInd).Annotations);
+                    obj.mapObjects(mInd).Annotations(isDeletedAnnot) = [];
             end
 
             obj.isSaved = false;
@@ -1986,11 +2022,12 @@ classdef App < handle
 
         function clearDatabase(obj)
 
-            for i = 1:numel(obj.fovDatabase)
+            for i = 1:numel(obj.mapObjects)
                 obj.deleteMapObjects(i)
             end
 
-            obj.fovDatabase=[];
+            obj.mapObjects(:) = [];
+            obj.Inventory = fovmanager.Inventory();
         end
 
         function resetGui(obj)
@@ -2351,7 +2388,7 @@ classdef App < handle
 
             % Todo: Generalize, so that I can add more fovmanager.mapobject.BaseObjects and have
             % this code take care of that automatically. i.e loop over
-            % fields in the fovDatabase....
+            % fields in mapObjects....
 
             % If no number is supplied, just run a refresh on the current
             % selection.
@@ -2372,13 +2409,13 @@ classdef App < handle
             end
 
             % Return if mouse selection is outside of selection range
-            if currentMouseInd < 0 || currentMouseInd > numel(obj.fovDatabase)
+            if currentMouseInd < 0 || currentMouseInd > numel(obj.mapObjects)
                 return
             end
 
-            for i = 1:numel(obj.fovDatabase)
-                if ~isempty(obj.fovDatabase(i).Windows)
-                    tmpH = [obj.fovDatabase(i).Windows(:).guiHandle];
+            for i = 1:numel(obj.mapObjects)
+                if ~isempty(obj.mapObjects(i).Windows)
+                    tmpH = [obj.mapObjects(i).Windows(:).guiHandle];
 
                     if i == currentMouseInd
                         set(tmpH, 'Visible', 'on')
@@ -2389,8 +2426,8 @@ classdef App < handle
                     end
                 end
 
-                if ~isempty(obj.fovDatabase(i).Injections)
-                    tmpH = [obj.fovDatabase(i).Injections(:).guiHandle];
+                if ~isempty(obj.mapObjects(i).Injections)
+                    tmpH = [obj.mapObjects(i).Injections(:).guiHandle];
 
                     if i == currentMouseInd && fovmanager.getpref("ShowInjections")
                         set(tmpH, 'Visible', 'on')
@@ -2401,8 +2438,8 @@ classdef App < handle
                     end
                 end
 
-                if isfield(obj.fovDatabase(i), 'Annotations') && ~isempty(obj.fovDatabase(i).Annotations)
-                    tmpH = [obj.fovDatabase(i).Annotations(:).guiHandle];
+                if ~isempty(obj.mapObjects(i).Annotations)
+                    tmpH = [obj.mapObjects(i).Annotations(:).guiHandle];
 
                     if i == currentMouseInd
                         set(tmpH, 'Visible', 'on')
@@ -2443,7 +2480,7 @@ classdef App < handle
             end
 
             mInd = obj.getCurrentMouseSelection();
-            windowH = obj.fovDatabase(mInd).Windows(1);
+            windowH = obj.mapObjects(mInd).Windows(1);
 
             tmpH = findobj(windowH.guiHandle, 'DisplayName', 'FoV');
             set(tmpH, 'Visible', visibleState)
@@ -2580,8 +2617,8 @@ classdef App < handle
             mInd = obj.getCurrentMouseSelection(); %NB: First element of lb is none
             if mInd == 0; return; end
 
-            if ~isempty(obj.fovDatabase(mInd).Windows)
-                winH = findobj(obj.fovDatabase(mInd).Windows(:).guiHandle, 'Tag', 'Window Outline');
+            if ~isempty(obj.mapObjects(mInd).Windows)
+                winH = findobj(obj.mapObjects(mInd).Windows(:).guiHandle, 'Tag', 'Window Outline');
                 obj.hBg = obj.makeMapOpaque(obj.hAxes, winH);
             end
         end
@@ -2601,9 +2638,9 @@ classdef App < handle
         %   FoVs in a window are children of the window's graphics, so they
         %   are deleted with the window.
 
-            delete(obj.fovDatabase(mouseIndex).Windows)
-            delete(obj.fovDatabase(mouseIndex).Injections)
-            delete(obj.fovDatabase(mouseIndex).Annotations)
+            delete(obj.mapObjects(mouseIndex).Windows)
+            delete(obj.mapObjects(mouseIndex).Injections)
+            delete(obj.mapObjects(mouseIndex).Annotations)
         end
 
         function value = getAppState(~, settingName)
