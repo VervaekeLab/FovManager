@@ -42,7 +42,6 @@ classdef App < handle
         mapCoordinatesMode = 'none'
         hObjectInformation
 
-        hCurrentPoint
         hAnnotationAxes
 
         hRegions
@@ -76,10 +75,6 @@ classdef App < handle
                 mode (1,1) double {mustBeMember(mode, [1 2])} = 1
                 options.Atlas (1,1) string = ""
             end
-
-%             if obj.isOpen()
-%                 clear obj; return
-%             end
 
             fovmanager.internal.importLegacyPreferences();
 
@@ -341,7 +336,6 @@ classdef App < handle
             sliderPosY = sum(obj.hAxes.Position([2,4])) - sliderSize(2) - 20;
 
             obj.hSlider = uim.widget.Slider('Parent', obj.hFigure, 'Units', 'pixel');
-            %obj.hSlider.Units = 'pixel';
             obj.hSlider.Position = [sliderPosX, sliderPosY, sliderSize];
             obj.hSlider.Visible = 'off';
 
@@ -358,13 +352,6 @@ classdef App < handle
             obj.hObjectInformation.Visible = 'off';
             obj.hObjectInformation.Tag = 'Info Text';
 
-% %             % Create textbox to reference the map
-% %             annotation(obj.hFigure,'textbox',...
-% %                 [0.20 0.093 0.48 0.040],...
-% %                 'Color',[0.3 0.3 0.3],...
-% %                 'String',' Kirkcaldie et al. Straightening out the mouse neocortex',...
-% %                 'LineStyle','none',...
-% %                 'FitBoxToText','off');
         end
 
         function initializeGuiSimple(obj)
@@ -727,13 +714,6 @@ classdef App < handle
             % Calculate the position of the toolbar.
             toolbarHeight = 30;
 
-% %             axPosition = getpixelposition(obj.hAxes);
-% %
-% %             initPosition(1) = axPosition(1);
-% %             initPosition(2) = sum(axPosition([2,4])) + toolbarHeight - 10;
-% %             initPosition(3) = axPosition(3);
-% %             initPosition(4) = toolbarHeight;
-
             uicc = getappdata(obj.hFigure, 'UIComponentCanvas');
 
             padX = sum(obj.mouseDropdownMenu.Position([1,3])) + 8;
@@ -749,7 +729,6 @@ classdef App < handle
             hToolbar.addSeparator()
             hToolbar.addButton('Icon', obj.ICONS.zoomIn, 'Mode', 'togglebutton', 'Tag', 'zoomIn', 'Tooltip', 'Zoom In (q)', 'Style', uim.style.ButtonDarkMode)%, 'CornerRadius', 0, 'Style', uim.style.ButtonLightMode')
             hToolbar.addButton('Icon', obj.ICONS.zoomOut, 'Mode', 'togglebutton', 'Tag', 'zoomOut', 'Tooltip', 'Zoom Out (w)', 'Style', uim.style.ButtonDarkMode)%, 'Style', uim.style.ButtonLightMode2)
-            %hToolbar.addButton('Icon', obj.ICONS.resetZoom, 'Type', 'pushbutton', 'Tag', 'resetZoom', 'Tooltip', 'Reset Zoom', 'ButtonDownFcn', @obj.resetZoom)
             hToolbar.addButton('Icon', obj.ICONS.hand4, 'Mode', 'togglebutton', 'Tag', 'pan', 'Tooltip', 'Pan (y)')
             hToolbar.addButton('Icon', obj.ICONS.cursor, 'Mode', 'togglebutton', 'Tag', 'dataCursor', 'Tooltip', 'Info Cursor (x)')
 
@@ -777,9 +756,6 @@ classdef App < handle
                 hBtn.addToggleListener(hPm.Pointers.(pointerMode), 'ToggledPointerTool')
             end
 
-% %             % Add toolbar to the widget property.
-% %             obj.uiwidget.Toolbar = hToolbar;
-% %             obj.uiwidget.Toolbar.Visible = 'off';
         end
 
         function addComponents(obj)
@@ -830,9 +806,6 @@ classdef App < handle
 
             mitem = uimenu(m, 'Text', 'Add Annotation...');
             mitem.Callback = @(src, event) obj.addObjectToMouse('annotation');
-
-% %             mitem = uimenu(m, 'Text', 'Show Map Labels');
-% %             mitem.Callback = @obj.showMapLabels;
 
             obj.hAxes.UIContextMenu = m;
         end
@@ -899,41 +872,11 @@ classdef App < handle
             obj.hAnnotationAxes.PickableParts = 'none';
             obj.hAnnotationAxes.HitTest = 'off';
 
-            %obj.plotCurrentPoint()
             obj.plotInfoBox()
 
             obj.hHighlightedRegion = patch([1,1,1,1], [1,1,1,1], 'c', 'Parent', obj.hAxes);
             obj.hHighlightedRegion.PickableParts = 'none';
             obj.hHighlightedRegion.HitTest = 'off';
-        end
-
-        function plotCurrentPoint(obj)
-
-            mode = 'crosshair'; %smallcross | blob
-
-            switch mode
-                case 'crosshair'
-                    xLim = obj.hAnnotationAxes.XLim;
-                    yLim = obj.hAnnotationAxes.YLim;
-
-                    obj.hCurrentPoint = plot(xLim, [0, 0], '--', 'Color', ones(1,3)*0.5);
-                    obj.hCurrentPoint(2) = plot([0, 0], yLim, '--', 'Color', ones(1,3)*0.5);
-
-                case 'smallcross'
-                    obj.hCurrentPoint = plot(0, 0, '+');
-                    obj.hCurrentPoint.Color = 'k';
-                    obj.hCurrentPoint.LineWidth = 1;
-
-                case 'blob'
-                    coords = obj.getCurrentPointCoords();
-                    obj.hCurrentPoint = patch(coords(:,1), coords(:,2), 'k');
-                    obj.hCurrentPoint.EdgeColor = 'k';
-                    obj.hCurrentPoint.FaceAlpha = 0.3;
-            end
-
-            set(obj.hCurrentPoint, 'Parent', obj.hAnnotationAxes)
-            set(obj.hCurrentPoint, 'PickableParts', 'none')
-            set(obj.hCurrentPoint, 'HitTest', 'off')
         end
 
         function plotInfoBox(obj)
@@ -972,20 +915,6 @@ classdef App < handle
             obj.hInfoBox(2).YData = y;
         end
 
-        function updateCurrentPoint(obj)
-
-            if isempty(obj.hCurrentPoint); return; end
-
-            coords = get(obj.hAnnotationAxes, 'CurrentPoint');
-            if numel(obj.hCurrentPoint) == 1
-                obj.hCurrentPoint.XData = obj.hCurrentPoint.XData - mean(obj.hCurrentPoint.XData) + coords(1, 1);
-                obj.hCurrentPoint.YData = obj.hCurrentPoint.YData - mean(obj.hCurrentPoint.YData) + coords(1, 2);
-            else % Todo: use the modes from plotCurrentPoint instead of this quick solution
-                obj.hCurrentPoint(1).YData = obj.hCurrentPoint(1).YData - mean(obj.hCurrentPoint(1).YData) + coords(1, 2);
-                obj.hCurrentPoint(2).XData = obj.hCurrentPoint(2).XData - mean(obj.hCurrentPoint(2).XData) + coords(1, 1);
-            end
-        end
-
         function showGraphicalHandle(~, handle)
             if ~isempty(handle) && isequal( handle(1).Visible, 'off')
                 set(handle, 'Visible', 'on')
@@ -997,28 +926,6 @@ classdef App < handle
                 set(handle, 'Visible', 'off')
             end
         end
-
-        function coords = getCurrentPointCoords(~)
-
-            theta = deg2rad( linspace(1, 359, 180) );
-            rho = ones(size(theta)) * 5;
-
-            [x, y] = pol2cart(theta, rho);
-            coords = [x', y'];
-        end
-
-        function decolorMap(obj)
-            hPoly = findobj(obj.hAxes, 'Type', 'Polygon');
-
-            for i = 1:numel(hPoly)
-                newC = repmat(mean(hPoly(i).FaceColor), 1, 3)*1.2;
-                newC(newC<0) = 0;
-                newC(newC>1) = 1;
-                hPoly(i).FaceColor = newC;
-            end
-        end
-
-% % % %  Methods for loading and saving database
 
         function saveFovDatabase(obj, savePath, forceSave)
 
@@ -1077,8 +984,6 @@ classdef App < handle
                         fovDb(i).(dbFields{j}) = fovDb(i).(dbFields{j}).toStruct();
                     end
                 end
-% %                 fovDb(i).Windows = fovDb(i).Windows.toStruct();
-% %                 fovDb(i).Injections = fovDb(i).Injections.toStruct();
             end
 
             save(savePath, 'fovDb')
@@ -1157,9 +1062,6 @@ classdef App < handle
                 obj.mouseDropdownMenu.String{i+1} = obj.getMouseLabel(S.fovDb(i));
             end
 
-%             mouseNames = cellfun(@(mId) sprintf('mouse %s', mId), {S.fovDb.MouseId}, 'uni', 0);
-%             obj.mouseDropdownMenu.String = cat(1, {'None'}, mouseNames');
-
             % Reset selection of mouse to default (i.e No Selection)
             obj.changeSelectedMouse(0)
 
@@ -1210,7 +1112,6 @@ classdef App < handle
             obj.changeSelectedMouse(0)
             obj.isSaved = true;
 
-            %obj.msgBox.clearMessage()
             uistack(obj.hObjectInformation, 'top')
 
             obj.updateRecentFilesList(loadPath)
@@ -1289,12 +1190,10 @@ classdef App < handle
         function onDataCursorToggled(obj, ~, evtData)
             if evtData.Value
                 obj.showGraphicalHandle(obj.hInfoBox)
-                %obj.showGraphicalHandle(obj.hCurrentPoint)
             else
                 obj.hideGraphicalHandle(obj.hInfoBox)
                 obj.hHighlightedRegion.Vertices = ones(1,2);
                 obj.hHighlightedRegion.Faces = 1;
-                %obj.hideGraphicalHandle(obj.hCurrentPoint)
             end
         end
 
@@ -1305,9 +1204,6 @@ classdef App < handle
             pointerCoords = get(obj.hAxes, 'CurrentPoint');
 
             if obj.isPointerOnAxes(pointerCoords(1, 1:2))
-
-                %obj.updateCurrentPoint()
-                %obj.showGraphicalHandle(obj.hCurrentPoint)
 
                 [~, regionName] = obj.Atlas.getRegionAtPoint(pointerCoords(1, 1:2));
 
@@ -1352,7 +1248,6 @@ classdef App < handle
                 obj.showGraphicalHandle(obj.hInfoBox)
 
             else
-                obj.hideGraphicalHandle(obj.hCurrentPoint)
                 obj.hideGraphicalHandle(obj.hInfoBox)
             end
 
@@ -1414,9 +1309,6 @@ classdef App < handle
                             obj.changeSelectedMouse('next')
                         end
                     end
-
-% %                 case 'tab'
-% %
 
                 case 'w'
                     if any(contains(event.Modifier, {'shift'}))
@@ -1761,42 +1653,11 @@ classdef App < handle
             newWindow = fovmanager.mapobject.CranialWindow(obj, pos, windowShape);
         end
 
-        function addWindow(obj, hWindow)
-
-            currentMouseInd = obj.getCurrentMouseSelection(); %NB: First element of lb is none
-
-            if currentMouseInd == 0
-                obj.msgBox.displayMessage('Hint: No mouse is selected');
-                pause(1); obj.msgBox.clearMessage; return;
-            end
-
-            if nargin < 2
-                hWindow = createWindow(obj);
-                if isempty(hWindow); return; end
-            end
-
-            % Add to database
-            obj.fovDatabase(currentMouseInd).Windows(end+1) = hWindow;
-
-            % Add callbacks on selection of the window in the gui
-            % Should add newWindow as input here.. Then I can avoid putting
-            % the windowHandle in the UserData of the plotHandle.
-            hWindow.guiHandle.ButtonDownFcn = {@obj.selectObject, hWindow};
-
-            addlistener(hWindow, 'ObjectBeingDestroyed', @(src,evt) cleanDatabase(obj, 'window'));
-
-            obj.isSaved = false;
-
-            % NB: Can this be done easier?
-            uistack(obj.textCoords, 'top')
-        end
-
         function newInjections = createInjectionSpots(obj)
 
             newInjections = [];
             answers = fovmanager.mapobject.InjectionSpot.requestVirusInfo();
 
-%             answers = inputdlg({'Enter Number of Injections', 'Enter Name of Virus', 'Enter Volume (nL, can change later)', 'Enter Depth (um, optional)', 'Spread (radius in um, optional)'});
             if isempty(answers); return; end
 
             nInjections = str2double(answers{1});
@@ -1804,8 +1665,6 @@ classdef App < handle
             volume = str2double(answers{3});
             depth = answers{4};
             spread = str2double(answers{5});
-
-%             virusName = fovmanager.mapobject.InjectionSpot.requestVirusName();
 
             newInjections = fovmanager.mapobject.InjectionSpot.empty;
 
@@ -2191,16 +2050,6 @@ classdef App < handle
                 object.showInfo()
             end
 
-% % %                 uistack(object.guiHandle, 'top')
-% % %                 infoStr = object.getInfoText();
-% % %                 if ~isempty(infoStr)
-% % %                     infoPos = object.getInfoPosition();
-% % %                     obj.hObjectInformation.String = infoStr;
-% % %                     obj.hObjectInformation.Position = infoPos;
-% % %                     obj.hObjectInformation.Visible = 'on';
-% % %                 end
-% % %             end
-
             obj.selectedObject = object;
 
             obj.startDrag(src, event, object)
@@ -2220,10 +2069,6 @@ classdef App < handle
             if isa(obj.selectedObject, 'fovmanager.mapobject.BaseObject') && ~isa(obj.selectedObject, 'fovmanager.mapobject.CranialWindow')
                 obj.selectedObject.hideInfo()
             end
-% % %                 obj.hObjectInformation.String = '';
-% % %                 obj.hObjectInformation.Position = [0,0];
-% % %                 obj.hObjectInformation.Visible = 'off';
-% % %             end
 
             hTmp = findobj(obj.selectedObject.guiHandle, '-regexp', 'Tag', 'Outline', '-depth', 1);
             if isa(hTmp, 'matlab.graphics.chart.primitive.Line')
@@ -2249,9 +2094,6 @@ classdef App < handle
             el(2) = listener(obj.hFigure, 'WindowMouseRelease', @(src, event) obj.stopDrag);
             obj.WindowMouseMotionListener = el(1);
             obj.WindowMouseReleaseListener = el(2);
-
-% %             obj.showMapCoordinates('centerPoint')
-% %             obj.updateMapCoordinates() % important to call this here, because the textobject might contain coords from another previously selected object.
 
             x = event.IntersectionPoint(1);
             y = event.IntersectionPoint(2);
@@ -2290,13 +2132,6 @@ classdef App < handle
             obj.hideMapCoordinates('centerPoint')
         end
 
-% %         function setDefaultWindowButtonCallbacks(obj)
-% %
-% %             obj.hFigure.WindowButtonMotionFcn = [];%@obj.onMouseOver;
-% %             obj.hFigure.WindowButtonUpFcn = [];
-% %
-% %         end
-
         function startResizeFov(obj, ~, ~)
 
             if ~isempty(obj.resizeRectHandle)
@@ -2309,8 +2144,6 @@ classdef App < handle
             assert(isa(thisFov, 'fovmanager.mapobject.FoV') || isa(thisFov, 'fovmanager.mapobject.Annotation'), 'Object to resize is not a FoV. Something has gone wrong.')
 
             % Create an imrect object
-% %             rcc = thisFov.edge;
-% %             fovPosition = [ min(rcc), uim.utility.range(rcc) ];
 
             % Find coordinates from the plotted outline, since this can
             % vary from the actual coordinates. Why the fuck...
@@ -2342,8 +2175,6 @@ classdef App < handle
                 hTmp = findobj(plotHandle, 'Type', 'Patch', '-depth', 1);
 
                 % Simple version...
-%                     obj.hAxes.XLim = [min(hTmp.XData), max(hTmp.XData)];
-%                     obj.hAxes.YLim = [min(hTmp.YData), max(hTmp.YData)];
 
                 % Get axes limits
                 xLim = obj.hAxes.XLim;
@@ -2395,7 +2226,6 @@ classdef App < handle
                         obj.hAxes.XLim = objectZoomXLim; % [min(hTmp.XData), max(hTmp.XData)].*1.5;
                         newYrange = uim.utility.range(objectZoomXLim)./arAxes;
                         obj.hAxes.YLim = centerY + [-0.5, 0.5] .* newYrange;
-                        %obj.hAxes.GridAlpha = 0;
                         obj.hAxes.Layer = 'top';
                     end
 
@@ -2412,7 +2242,6 @@ classdef App < handle
                         obj.hAxes.YLim = objectZoomYLim;
                         newXrange = uim.utility.range(objectZoomYLim).*arAxes;
                         obj.hAxes.XLim = centerX + [-0.5, 0.5] .* newXrange;
-                        %obj.hAxes.GridAlpha = 0;
                         obj.hAxes.Layer = 'top';
                     end
                 end
@@ -2659,17 +2488,6 @@ classdef App < handle
             end
         end
 
-        function showInfoCursor(obj, ~, ~)
-
-            if isempty(obj.hFigure.WindowButtonMotionFcn)
-                obj.showGraphicalHandle(obj.hInfoBox)
-                obj.showGraphicalHandle(obj.hCurrentPoint)
-            else
-                obj.hideGraphicalHandle(obj.hInfoBox)
-                obj.hideGraphicalHandle(obj.hCurrentPoint)
-            end
-        end
-
         function showMapLabels(obj, src, ~)
 
             switch src.Text
@@ -2760,8 +2578,6 @@ classdef App < handle
 
         function pathStr = getIconPath()
             % Set system dependent absolute path for icons.
-%             rootDir = utility.path.getAncestorDir(mfilename('fullpath'), 2);
-%             pathStr = fullfile(rootDir, 'resources', 'icons');
 
             pathStr = fovmanager.localpath('toolbar_icons');
         end
@@ -2852,8 +2668,6 @@ classdef App < handle
             fovmanager.internal.warnDeprecated("fovmanager.App.getFovCenter", ...
                 "the sessionTable method of fovmanager.Inventory")
 
-            % sessionID = validateSessionID(sessionID, 'any'); Non-existent
-            % function. Todo: Find function or remove
             numSessions = numel(sessionID);
 
             fovCenter = nan(numSessions, 2);
@@ -2870,8 +2684,6 @@ classdef App < handle
 
             % Todo: Merge this with another function.
 
-            % sessionID = validateSessionID(sessionID, 'any'); Non-existent
-            % function. Find function or remove
             numSessions = numel(sessionID);
 
             fovLabel = cell(numSessions, 1);
@@ -2929,9 +2741,6 @@ classdef App < handle
 
                 thisFovLabel = strjoin(areaLabels, ' - ');
                 thisFovLabel = sprintf('%s (AP: %.2fmm, ML: %.2fmm)', thisFovLabel, thisFov.center(2), thisFov.center(1));
-    %             if ~isempty(thisFov.depth)
-    %                 fovLabel = strrep(fovLabel, ')', sprintf(', Depth: %d um)', round(thisFov.depth)) );
-    %             end
 
                 fovLabel{iSession} = thisFovLabel;
             end
@@ -3025,10 +2834,8 @@ classdef App < handle
             hTxt(end).ButtonDownFcn = @(s,e) fovmanager.App.openWiki;
 
             % Adjust size of figure to wrap around text.
-            % txtUnits = get(hTxt(1), 'Units');
             set(hTxt, 'Units', 'pixel')
             extent = cell2mat(get(hTxt, 'Extent'));
-            % set(hTxt, 'Units', txtUnits)
 
             maxWidth = max(sum(extent(:, [1,3]),2));
             helpfig.Position(3) = maxWidth./0.9; %helpfig.Position(3)*0.1 + maxWidth;
@@ -3142,10 +2949,6 @@ classdef App < handle
             h = findobj(hWin.guiHandle, 'type', 'patch');
             h.LineWidth = 1;
 
-%             if opt.MakeMapOpaque
-%                 hBg = fovmanager.makeMapOpaque(ax, h);
-%                 set(hBg, 'FaceAlpha', opt.Opaqueness)
-%             end
         end
 
         function h = plotFov(ax, sessionID, varargin)
@@ -3236,7 +3039,6 @@ classdef App < handle
         function fovArray = legacyFindFovFromSession(sessionIDs, database)
 
             fovArray = [];
-%            fovArray = fovmanager.mapobject.FoV.empty(numel(sessionIDs), 0);
             % Load settings file and get default fov database
             if nargin < 2 || isempty(database)
                 database = fovmanager.App.legacyGetDefaultDatabase();
@@ -3278,9 +3080,7 @@ classdef App < handle
                     if ~isempty(fInd)
                         % Find mouse and fov from sessionID
                         thisFov = fovDb(mInd).Windows(wInd).fovArray(fInd);
-                       %fovArray(iSession) = thisFov;
                         fovArray = cat(2, fovArray, thisFov);
-%                         break % if we got this far
                     end
                 end
             end
