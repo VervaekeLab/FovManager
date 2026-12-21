@@ -5,7 +5,9 @@ function importedNames = importLegacyPreferences()
 %   versions of the FovManager saved their preferences, and writes each
 %   value that differs from the default as the personal value of the
 %   corresponding setting under settings().fovmanager. It returns the
-%   names of the settings it wrote, as a string row.
+%   names of the settings it wrote, as a string row. A setting that
+%   already has a personal value, set with fovmanager.setpref before the
+%   import, keeps it.
 %
 %   The import runs once. It records that it has run in the hidden
 %   setting LegacyPreferencesImported, and returns without reading
@@ -59,6 +61,13 @@ function importedNames = importLegacyPreferences()
                 continue
             end
 
+            % A value set with fovmanager.setpref before the import is
+            % newer than the saved one, so it is kept.
+            setting = fovmanager.utility.Preferences.getSetting(settingName);
+            if setting.hasPersonalValue()
+                continue
+            end
+
             % Any error from the assignment means that the saved value
             % cannot be a value of the setting, whatever its cause, so
             % the value is reported and skipped.
@@ -73,7 +82,6 @@ function importedNames = importLegacyPreferences()
 
             % A value equal to the default is not kept, so that the
             % setting follows its default if that changes.
-            setting = fovmanager.utility.Preferences.getSetting(settingName);
             if isequal(setting.PersonalValue, setting.FactoryValue)
                 setting.clearPersonalValue()
             else
