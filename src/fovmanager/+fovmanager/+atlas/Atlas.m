@@ -69,16 +69,18 @@ classdef Atlas < handle
         end
 
         function obj = current()
-        %current Atlas for the active atlasChoice preference.
+        %current Atlas for the Atlas preference.
         %
         %   Returns a cached instance so callers such as map objects can
         %   query the active atlas cheaply. The cache is rebuilt when the
-        %   atlasChoice preference changes, so runtime atlas switching is
-        %   picked up automatically.
+        %   Atlas preference changes, so runtime atlas switching is picked
+        %   up automatically.
+        %
+        %   See also fovmanager.getpref
 
             persistent cachedAtlas cachedName
 
-            name = string(getpref('fovmanager', 'atlasChoice', 'paxinos'));
+            name = fovmanager.getpref("Atlas");
 
             if isempty(cachedAtlas) || ~isvalid(cachedAtlas) || cachedName ~= name
                 cachedAtlas = fovmanager.atlas.Atlas.fromName(name);

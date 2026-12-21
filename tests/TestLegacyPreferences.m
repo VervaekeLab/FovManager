@@ -137,6 +137,29 @@ classdef TestLegacyPreferences < matlab.unittest.TestCase
             testCase.verifyEmpty(importedNames);
             testCase.verifyTrue(TestLegacyPreferences.getActiveValue("LegacyPreferencesImported"));
         end
+
+        function onlyTheImportUsesTheBuiltinPreferences(testCase)
+            % The settings are the one store of the preferences, so source
+            % that reads or writes the builtin group would bypass them.
+            repositoryRoot = fileparts(fileparts(mfilename("fullpath")));
+            sourceRoot = fullfile(repositoryRoot, "src", "fovmanager", "+fovmanager");
+            sourceFiles = dir(fullfile(sourceRoot, "**", "*.m"));
+            sourceFiles(strcmp({sourceFiles.name}, "importLegacyPreferences.m")) = [];
+
+            pattern = "(?<![\w.])(getpref|setpref|ispref|addpref|rmpref)\(\s*[""']fovmanager[""']";
+            testCase.verifyNotEmpty(regexp("x = getpref('fovmanager', 'appearance');", pattern, "once"));
+
+            violations = strings(0, 1);
+            for i = 1:numel(sourceFiles)
+                filePath = fullfile(sourceFiles(i).folder, sourceFiles(i).name);
+                if ~isempty(regexp(string(fileread(filePath)), pattern, "once"))
+                    violations(end+1, 1) = erase(string(filePath), sourceRoot + filesep); %#ok<AGROW>
+                end
+            end
+
+            testCase.verifyEmpty(violations, ...
+                "Use fovmanager.getpref and fovmanager.setpref for the preferences.");
+        end
     end
 
     methods (Static, Access = private)
