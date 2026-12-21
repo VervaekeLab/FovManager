@@ -2,7 +2,8 @@
     "SchemaVersion": 1,
     "Name": "Default setup",
     "Identifiers": {
-        "SubjectIdPattern": ""
+        "SubjectIdPattern": "",
+        "SessionIdPattern": ""
     },
     "Microscope": {
         "ImageOrientation": {
