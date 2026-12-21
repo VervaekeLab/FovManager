@@ -22,6 +22,8 @@ concurrency:
 permissions:
   contents: read
   checks: write
+  # The test results are posted as a comment on the pull request
+  pull-requests: write
   security-events: write
 
 jobs:

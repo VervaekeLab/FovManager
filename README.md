@@ -10,7 +10,7 @@ The atlas is selected from the Atlas menu and can be changed while the app is ru
 
 ## Requirements
 
-- MATLAB, tested with R2026a only; R2022b is the first release with `dictionary`, which `fovmanager.brainglobe.AtlasViewer` uses, and with `arguments (Output)` blocks, which `tests/TestDependencyBoundary.m` uses.
+- MATLAB, tested with R2026a and R2026b; R2022b is the first release with `dictionary`, which `fovmanager.brainglobe.AtlasViewer` uses, and with `arguments (Output)` blocks, which `tests/TestDependencyBoundary.m` uses.
 - Image Processing Toolbox
 - [ui-mechanics-matlab](https://github.com/ehennestad/ui-mechanics-matlab)
 
