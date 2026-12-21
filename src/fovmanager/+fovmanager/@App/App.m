@@ -317,15 +317,10 @@ classdef App < handle
 
             obj.createAnnotationAxes()
 
-            % Disable newer matlab axes interactivity...
-            matlabVersion = version;
-            ind = strfind(matlabVersion, '.');
-            matlabVersionNumber = str2double(strrep(matlabVersion(1:ind(2)+1), '.', ''));
-            if matlabVersionNumber >= 950
-                %addToolbarExplorationButtons(obj.hFigure)
-                obj.hAxes.Toolbar.Visible = 'off';
-                 disableDefaultInteractivity(obj.hAxes)
-            end
+            % The app's own zoom, pan and cursor tools handle the mouse, so
+            % the axes toolbar and default interactions are turned off.
+            obj.hAxes.Toolbar.Visible = 'off';
+            disableDefaultInteractivity(obj.hAxes)
 
             obj.msgBox = uim.widget.MessageBox(obj.hAxes, 'Units', 'pixel', ...
                             'MinSize', [300, 50]);
