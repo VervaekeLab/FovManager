@@ -80,6 +80,20 @@ classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestQueryApi < matl
             testCase.verifyGreaterThan(regions.Overlap(1), 0.5);
         end
 
+        function regionOnBothSidesOfTheMidlineIsListedOnce(testCase)
+            % The Paxinos map has one RSCa and one M2 per hemisphere, and
+            % this FoV covers equal parts of both hemispheres.
+            atlas = fovmanager.atlas.Atlas.fromName("paxinos");
+            fov = fovmanager.model.FieldOfView("w", Center=[0, -1], ...
+                Outline=[-0.5 -1.5; -0.5 -0.5; 0.5 -0.5; 0.5 -1.5]);
+
+            regions = fovmanager.atlas.getFovRegions(fov, atlas);
+
+            testCase.verifyEqual(regions.Region(1:2), ["RSCa"; "M2"]);
+            testCase.verifyEqual(unique(regions.Region, "stable"), regions.Region);
+            testCase.verifyGreaterThan(sum(regions.Overlap(1:2)), 0.5);
+        end
+
         function fovOutsideTheMapHasNoRegions(testCase)
             fov = fovmanager.model.FieldOfView("w", Center=[50, 50], ...
                 Outline=[49.9 49.9; 49.9 50.1; 50.1 50.1; 50.1 49.9]);

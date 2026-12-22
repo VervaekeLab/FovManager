@@ -7,6 +7,10 @@ function regions = getFovRegions(fov, atlas)
 %   sorted by Overlap, largest first. The field of view is taken as drawn
 %   on the map, its outline rotated as its orientation says.
 %
+%   An atlas can draw one region as several shapes with the same name, such
+%   as one per hemisphere in the Paxinos map. Their overlaps are added up,
+%   so each name is listed once.
+%
 %   regions = fovmanager.atlas.getFovRegions(fov) uses the atlas selected
 %   with the Atlas preference.
 %
@@ -42,8 +46,11 @@ function regions = getFovRegions(fov, atlas)
         overlap(i) = area(intersect(fovShape, mapRegions(i).Shape)) / fovArea;
     end
 
+    [regionNames, ~, nameIndex] = unique(string({mapRegions.Tag})', "stable");
+    overlap = accumarray(nameIndex, overlap);
+
     isOverlapping = overlap > 0;
-    regions = table(string({mapRegions(isOverlapping).Tag})', overlap(isOverlapping), ...
+    regions = table(regionNames(isOverlapping), overlap(isOverlapping), ...
         'VariableNames', ["Region", "Overlap"]);
     regions = sortrows(regions, "Overlap", "descend");
 end
