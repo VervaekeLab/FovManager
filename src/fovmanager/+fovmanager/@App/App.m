@@ -90,8 +90,12 @@ classdef App < handle
             if atlasChoice == ""
                 atlasChoice = fovmanager.getpref("Atlas");
             end
-            fovmanager.setpref(Atlas=atlasChoice)
             obj.Atlas = fovmanager.atlas.Atlas.fromName(atlasChoice);
+
+            % Load the atlas before saving the choice, so that an atlas that
+            % cannot be downloaded or built does not become the preference.
+            obj.Atlas.getAxisLimits();
+            fovmanager.setpref(Atlas=atlasChoice)
 
             if mode == 1
                 obj.initializeGui()
