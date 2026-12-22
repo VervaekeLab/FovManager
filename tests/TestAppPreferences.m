@@ -47,6 +47,17 @@ classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestAppPreferences 
             testCase.verifyEqual(testCase.App.Atlas.Name, "allen");
         end
 
+        function atlasThatCannotBeLoadedIsNotSaved(testCase)
+            % The cached atlas has no files, so building its map fails
+            % without a download.
+            testCase.redirectHomeDirectory()
+            mkdir(fullfile(fovmanager.brainglobe.getCacheDirectory(), "broken_atlas_v1.0"))
+
+            testCase.verifyError(@() fovmanager.App(1, Atlas="brainglobe:broken_atlas"), ?MException);
+
+            testCase.verifyEqual(fovmanager.getpref("Atlas"), "paxinos");
+        end
+
         function temporaryValueIsAppliedAndCleared(testCase)
             settingsTree = settings();
             setting = settingsTree.fovmanager.Appearance;
@@ -65,6 +76,18 @@ classdef (SharedTestFixtures = {fixtures.SourcePathFixture}) TestAppPreferences 
             testCase.App.quit()
 
             testCase.verifyWarningFree(@() fovmanager.setpref(Appearance="dark"));
+        end
+    end
+
+    methods (Access = private)
+        function redirectHomeDirectory(testCase)
+        %redirectHomeDirectory Use a temporary folder as home, which holds the atlas caches
+            folderFixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            for variableName = ["HOME", "USERPROFILE"]
+                originalValue = getenv(variableName);
+                testCase.addTeardown(@() setenv(variableName, originalValue))
+                setenv(variableName, folderFixture.Folder)
+            end
         end
     end
 
